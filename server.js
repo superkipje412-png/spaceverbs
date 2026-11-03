@@ -38,6 +38,8 @@ function klopt(wachtwoord, opgeslagen) {
 }
 const schud = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const nu = () => new Date().toISOString();
+// De datum van vandaag in Nederland (JJJJ-MM-DD), voor de dagstart
+const vandaag = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Amsterdam' }).format(new Date());
 
 class Fout extends Error { constructor(status, bericht) { super(bericht); this.status = status; } }
 
@@ -115,6 +117,21 @@ function blobVan(l) {
 }
 // Hoogste planeet waarop de leerling mag oefenen (tijdens een herhalingsster blijft de volgende planeet dicht).
 const hoogstePlaneet = l => (l.herhaling ?? l.planeet);
+// Wat moet een leerling vandaag eerst doen voordat hij of zij verder mag op de huidige planeet?
+// 1. dagstart: herhaling van de gehaalde planeten (alleen als er al iets gehaald is)
+// 2. uitleg: de interactieve uitlegfilm van de huidige planeet
+function eersteStap(l) {
+  if (l.herhaling !== null || l.planeet >= PLANETEN.length) return null;
+  const dag = vandaag();
+  if (l.planeet > 0 && l.dagstart_dag !== dag) return 'dagstart';
+  if (!(l.uitleg_dag === dag && l.uitleg_planeet === l.planeet)) return 'uitleg';
+  return null;
+}
+function eerstStapKlaar(l, p) {
+  const stap = p === l.planeet ? eersteStap(l) : null;
+  if (stap === 'dagstart') throw new Fout(403, 'Doe eerst je dagstart-herhaling!');
+  if (stap === 'uitleg') throw new Fout(403, 'Bekijk eerst de uitlegfilm van deze planeet!');
+}
 // Gemengde vragen uit alle planeten t/m planeet k, eerlijk verdeeld.
 function gemengd(k, n) {
   const stapels = PER_PLANEET.slice(0, k + 1).map(schud);
@@ -133,6 +150,7 @@ async function leerlingStatus(l) {
   const gedaan = await gedaanPerPlaneet(l.id);
   const groep = await db.get('SELECT * FROM groepen WHERE id = ?', l.groep_id);
   return {
+    eerste_stap: eersteStap(l),
     leerling: { id: l.id, naam: l.naam, munten: l.munten, planeet: l.planeet, herhaling: l.herhaling, reeks: l.reeks, blob: blobVan(l), oefen_min: Math.round(l.oefen_sec / 60) },
     groep: { naam: groep.naam },
     planeten: PLANETEN.map((p, i) => ({
@@ -183,7 +201,7 @@ function netwerkLinks() {
 // De online database (Turso) ruimt gekoppelde rijen niet vanzelf op, dus dat doen we hier zelf, in één keer.
 const leerlingSql = [
   'DELETE FROM voortgang WHERE leerling_id IN ($)', 'DELETE FROM pogingen WHERE leerling_id IN ($)',
-  'DELETE FROM toetsen WHERE leerling_id IN ($)', 'DELETE FROM sterren WHERE leerling_id IN ($)',
+  'DELETE FROM toetsen WHERE leerling_id IN ($)', 'DELETE FROM sterren WHERE leerling_id IN ($)', 'DELETE FROM uitleg_log WHERE leerling_id IN ($)',
   "DELETE FROM sessies WHERE soort = 'leerling' AND gebruiker_id IN ($)", 'DELETE FROM leerlingen WHERE id IN ($)'
 ];
 const verwijderLeerling = id => db.batch(leerlingSql.map(q => [q.replace('$', '?'), id]));
@@ -287,6 +305,7 @@ route('GET', '/api/oefenen', 'leerling', async ({ l, query }) => {
     return { ster: k, vragen: gemengd(k, 10).map(vraagVoorLeerling) };
   }
   const p = magPlaneet(l, query.planeet);
+  eerstStapKlaar(l, p);
   const goed = new Set((await db.all('SELECT vraag_id FROM voortgang WHERE leerling_id = ? AND planeet = ? AND goed > 0', l.id, p)).map(r => r.vraag_id));
   const open = schud(PER_PLANEET[p].filter(v => !goed.has(v.id)));
   const herhaal = schud(PER_PLANEET[p].filter(v => goed.has(v.id)));
@@ -298,6 +317,7 @@ route('POST', '/api/antwoord', 'leerling', async ({ l, body }) => {
   const v = VRAAG.get(String(body.id));
   if (!v) throw new Fout(404, 'Vraag niet gevonden');
   magPlaneet(l, v.planeet);
+  eerstStapKlaar(l, v.planeet);
   const antwoord = String(body.antwoord || '').slice(0, 60);
   const goed = norm(antwoord) === norm(v.antwoord);
   const cat = goed ? null : categorie(antwoord, v, VORMEN.get(v.ww));
@@ -326,6 +346,7 @@ route('POST', '/api/antwoord', 'leerling', async ({ l, body }) => {
 route('POST', '/api/toets/start', 'leerling', async ({ l, body }) => {
   const p = magPlaneet(l, body.planeet);
   if (p !== l.planeet || l.herhaling !== null) throw new Fout(400, 'Deze toets kun je nu niet doen.');
+  eerstStapKlaar(l, p);
   if ((await gedaanPerPlaneet(l.id))[p] < AANTAL(p)) throw new Fout(400, 'Maak eerst alle vragen van deze planeet goed.');
   const vragen = schud(PER_PLANEET[p]).slice(0, SPEL.TOETS_AANTAL);
   const { lastInsertRowid } = await db.run('INSERT INTO toetsen (leerling_id, planeet, vragen) VALUES (?, ?, ?)', l.id, p, JSON.stringify(vragen.map(v => v.id)));
@@ -340,6 +361,30 @@ route('POST', '/api/ster/start', 'leerling', async ({ l, body }) => {
   return { toets_id: Number(lastInsertRowid), vragen: vragen.map(vraagVoorLeerling), nodig: SPEL.HERHALING_NODIG };
 });
 
+route('POST', '/api/dagstart/start', 'leerling', async ({ l }) => {
+  if (eersteStap(l) !== 'dagstart') throw new Fout(400, 'Je hebt je dagstart-herhaling vandaag al gedaan!');
+  // ga verder met een dagstart die vandaag al begonnen is (bijvoorbeeld na het verversen van de pagina)
+  const bezig = await db.get("SELECT * FROM toetsen WHERE leerling_id = ? AND soort = 'dagstart' AND klaar IS NULL AND gestart >= ? ORDER BY id DESC",
+    l.id, vandaag());
+  const t = bezig || { vragen: JSON.stringify(gemengd(l.planeet - 1, SPEL.DAGSTART_AANTAL).map(v => v.id)), antwoorden: '[]' };
+  if (!bezig) {
+    t.id = (await db.run("INSERT INTO toetsen (leerling_id, planeet, vragen, soort) VALUES (?, ?, ?, 'dagstart')", l.id, l.planeet - 1, t.vragen)).lastInsertRowid;
+  }
+  const gedaan = JSON.parse(t.antwoorden).map(a => a.id);
+  return { toets_id: t.id, vragen: JSON.parse(t.vragen).filter(id => !gedaan.includes(id)).map(id => vraagVoorLeerling(VRAAG.get(id))) };
+});
+
+route('POST', '/api/uitleg/klaar', 'leerling', async ({ l, body }) => {
+  const p = magPlaneet(l, body.planeet);
+  await db.run('INSERT INTO uitleg_log (leerling_id, planeet) VALUES (?, ?)', l.id, p);
+  let verdiend = 0;
+  if (p === l.planeet && eersteStap(l) === 'uitleg') {
+    verdiend = SPEL.MUNTEN.uitleg;
+    await db.run('UPDATE leerlingen SET uitleg_dag = ?, uitleg_planeet = ?, munten = munten + ? WHERE id = ?', vandaag(), p, verdiend, l.id);
+  }
+  return { ok: true, verdiend };
+});
+
 route('POST', '/api/toets/antwoord', 'leerling', async ({ l, body }) => {
   const t = await db.get('SELECT * FROM toetsen WHERE id = ? AND leerling_id = ?', Number(body.toets_id), l.id);
   if (!t || t.klaar) throw new Fout(400, 'Deze toets is al klaar.');
@@ -352,13 +397,27 @@ route('POST', '/api/toets/antwoord', 'leerling', async ({ l, body }) => {
   const goed = norm(antwoord) === norm(v.antwoord);
   antwoorden.push({ id, antwoord, goed });
   const nieuwDier = await telTijd(l, body.sec);
-  await db.run('INSERT INTO pogingen (leerling_id, vraag_id, planeet, antwoord, goed, categorie, modus) VALUES (?, ?, ?, ?, ?, ?, ?)', l.id, v.id, v.planeet, antwoord, goed ? 1 : 0, goed ? null : categorie(antwoord, v, VORMEN.get(v.ww)), 'toets');
+  const dagstart = t.soort === 'dagstart';
+  await db.run('INSERT INTO pogingen (leerling_id, vraag_id, planeet, antwoord, goed, categorie, modus) VALUES (?, ?, ?, ?, ?, ?, ?)', l.id, v.id, v.planeet, antwoord, goed ? 1 : 0, goed ? null : categorie(antwoord, v, VORMEN.get(v.ww)), dagstart ? 'dagstart' : 'toets');
 
+  // Bij de dagstart krijgt de leerling meteen uitleg na elke vraag, net als bij oefenen
+  let feedback = {};
+  if (dagstart) {
+    const verdiend = goed ? SPEL.MUNTEN.herhaling : 0;
+    if (verdiend) await db.run('UPDATE leerlingen SET munten = munten + ? WHERE id = ?', verdiend, l.id);
+    feedback = { goed, antwoord: v.antwoord, uitleg: v.uitleg, regel: v.regel, verdiend, bonus: 0, reeks: l.reeks, munten: l.munten + verdiend };
+  }
   if (antwoorden.length < ids.length) {
     await db.run('UPDATE toetsen SET antwoorden = ? WHERE id = ?', JSON.stringify(antwoorden), t.id);
-    return { klaar: false, nieuwDier };
+    return { klaar: false, nieuwDier, ...feedback };
   }
   const score = antwoorden.filter(a => a.goed).length;
+  if (dagstart) {
+    // De dagstart telt als gedaan als alle vragen beantwoord zijn
+    await db.run('UPDATE toetsen SET antwoorden = ?, score = ?, gehaald = 1, klaar = ? WHERE id = ?', JSON.stringify(antwoorden), score, nu(), t.id);
+    await db.run('UPDATE leerlingen SET dagstart_dag = ?, munten = munten + ? WHERE id = ?', vandaag(), SPEL.MUNTEN.dagstart, l.id);
+    return { klaar: true, score, totaal: ids.length, nieuwDier, ...feedback, munten: feedback.munten + SPEL.MUNTEN.dagstart, dagstart_bonus: SPEL.MUNTEN.dagstart };
+  }
   const ster = t.soort === 'ster';
   const nodig = ster ? SPEL.HERHALING_NODIG : ids.length;
   const gehaald = score >= nodig;
@@ -366,7 +425,8 @@ route('POST', '/api/toets/antwoord', 'leerling', async ({ l, body }) => {
   let verdiend = 0, accessoire = null, herhalingsster = false;
   if (gehaald && ster && l.herhaling === t.planeet) {
     verdiend = SPEL.MUNTEN.herhalingsster;
-    await db.run('UPDATE leerlingen SET herhaling = NULL, munten = munten + ? WHERE id = ?', verdiend, l.id);
+    // de herhalingsster telt ook als dagstart-herhaling voor vandaag
+    await db.run('UPDATE leerlingen SET herhaling = NULL, dagstart_dag = ?, munten = munten + ? WHERE id = ?', vandaag(), verdiend, l.id);
   } else if (gehaald && !ster && t.planeet === l.planeet && l.herhaling === null) {
     verdiend = SPEL.MUNTEN.toets;
     // na elke planeet (behalve de laatste) volgt eerst een herhalingsster
@@ -513,9 +573,10 @@ route('GET', '/api/lk/leerlingen/:id', 'leerkracht', async ({ lk, params }) => {
   const gedaan = await gedaanPerPlaneet(l.id);
   const perPlaneetRijen = await db.all(`SELECT planeet, COUNT(*) AS n, SUM(goed) AS g FROM pogingen
     WHERE leerling_id = ? AND modus = 'oefenen' GROUP BY planeet`, l.id);
+  const uitlegRijen = await db.all('SELECT planeet, COUNT(*) AS n FROM uitleg_log WHERE leerling_id = ? GROUP BY planeet', l.id);
   const perPlaneet = PLANETEN.map((p, i) => {
     const r = perPlaneetRijen.find(x => x.planeet === i) || { n: 0, g: 0 };
-    return { naam: p.naam, titel: p.titel, gedaan: gedaan[i], totaal: AANTAL(i), pogingen: r.n, percentage_goed: r.n ? Math.round((r.g / r.n) * 100) : null };
+    return { uitleg: uitlegRijen.find(x => x.planeet === i)?.n || 0, naam: p.naam, titel: p.titel, gedaan: gedaan[i], totaal: AANTAL(i), pogingen: r.n, percentage_goed: r.n ? Math.round((r.g / r.n) * 100) : null };
   });
   const fouten = (await db.all('SELECT categorie, COUNT(*) AS n FROM pogingen WHERE leerling_id = ? AND goed = 0 GROUP BY categorie ORDER BY n DESC', l.id))
     .map(r => ({ ...r, label: CATEGORIEEN[r.categorie] || r.categorie }));
@@ -523,7 +584,8 @@ route('GET', '/api/lk/leerlingen/:id', 'leerkracht', async ({ lk, params }) => {
     .map(r => { const v = VRAAG.get(r.vraag_id); return { zin: v.zin, ww: v.ww, antwoord: r.antwoord, juist: v.antwoord, label: CATEGORIEEN[r.categorie], modus: r.modus, tijd: r.tijd, planeet: v.planeet }; });
   const toetsen = (await db.all('SELECT planeet, soort, score, gehaald, klaar, vragen FROM toetsen WHERE leerling_id = ? AND klaar IS NOT NULL ORDER BY id DESC', l.id))
     .map(t => ({ planeet: t.planeet, soort: t.soort, score: t.score, gehaald: t.gehaald, klaar: t.klaar, totaal: JSON.parse(t.vragen).length,
-      naam: t.soort === 'ster' ? `⭐ Herhalingsster na ${PLANETEN[t.planeet].naam}` : PLANETEN[t.planeet].naam }));
+      naam: t.soort === 'ster' ? `⭐ Herhalingsster na ${PLANETEN[t.planeet].naam}`
+        : t.soort === 'dagstart' ? `🌅 Dagstart-herhaling (t/m ${PLANETEN[t.planeet].naam})` : PLANETEN[t.planeet].naam }));
   const sterren = (await db.get('SELECT COUNT(*) AS n FROM sterren WHERE leerling_id = ?', l.id)).n;
   return {
     leerling: { id: l.id, naam: l.naam, gebruikersnaam: l.gebruikersnaam, wachtwoord: l.wachtwoord, planeet: l.planeet, herhaling: l.herhaling, munten: l.munten,

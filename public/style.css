@@ -287,6 +287,70 @@ details.vragen summary { cursor: pointer; font-weight: 600; color: #4338ca; }
   .kaartje { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
+/* ---------- eerste stap van de dag ---------- */
+.stap-banner { display: flex; align-items: center; gap: 14px; text-decoration: none; color: inherit; margin: 6px 0 14px; border-color: var(--geel); padding: 14px 18px; }
+.stap-banner .stap-ico { font-size: 2.4rem; }
+.stap-banner > span:nth-child(2) { flex: 1; }
+.stap-banner:hover { filter: brightness(1.1); }
+
+/* ---------- uitlegfilm ---------- */
+.film { max-width: 900px; margin: 0 auto; border-radius: 24px; overflow: hidden; border: 3px solid var(--rand); background: #0b1026; box-shadow: 0 12px 40px rgba(0,0,0,.45); }
+.film-kop { display: flex; justify-content: space-between; gap: 10px; padding: 10px 16px; background: #12174a; font-size: .95rem; }
+.film-teller { color: var(--zacht); }
+.film-scherm { position: relative; min-height: 420px; padding: 18px 18px 18px 170px;
+  background: radial-gradient(circle at 20% 20%, #312e81 0%, transparent 50%), radial-gradient(circle at 85% 90%, #0e4a6b 0%, transparent 55%), #0b1026; }
+.film-blob { position: absolute; left: 20px; bottom: 24px; animation: zweef 4s ease-in-out infinite; }
+.film-blob.praat svg { animation: praat .35s ease-in-out infinite alternate; transform-origin: 50% 90%; }
+@keyframes praat { to { transform: scale(1.05, .95); } }
+.film-ballon { position: relative; background: #fff; color: #1e1b4b; border-radius: 20px; padding: 14px 18px; font-size: 1.15rem; line-height: 1.45; min-height: 3em; margin-bottom: 18px; }
+.film-ballon::before { content: ''; position: absolute; left: -14px; bottom: 18px; border: 10px solid transparent; border-right: 14px solid #fff; border-left: 0; }
+.film-ballon.nieuw { animation: plop .35s; }
+.film-beeld { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 230px; text-align: center; }
+.film-titel { font-size: 2.2rem; font-weight: 700; color: var(--geel); animation: plop .5s; }
+.film-groot { font-size: clamp(1.6rem, 4.5vw, 2.6rem); font-weight: 600; animation: plop .6s .2s both; }
+.film-groot b { color: var(--geel); }
+.bouw-regel { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; font-size: clamp(1.5rem, 4.5vw, 2.4rem); font-weight: 600; }
+.tk { display: inline-block; padding: 4px 12px; border-radius: 12px; animation: plop .45s both; transition: opacity .6s, transform .6s; }
+.tk-o { background: #1e3a8a; color: #bfdbfe; }
+.tk-h { background: #4c1d95; color: #f5d0fe; }
+.tk-s { background: #14532d; color: #bbf7d0; }
+.tk-p { background: var(--geel); color: #422006; box-shadow: 0 0 18px rgba(250,204,21,.6); }
+.tk-w { background: #4c0519; color: #fecdd3; }
+.tk-w.weg { text-decoration: line-through; opacity: .25; transform: translateY(-10px) scale(.85); }
+.tk-a { color: var(--zacht); padding: 0 2px; }
+.tk-n { color: var(--zacht); }
+.tk-p.vlieg { transform: translateY(-60px) rotate(30deg); opacity: 0; }
+.wissel-pijl { font-size: 2rem; color: var(--geel); animation: plop .4s; }
+.schip { width: min(420px, 100%); height: auto; animation: zweef 4s ease-in-out infinite; }
+.schip .zeil { animation: plop .5s both; }
+.schip .zeil.aan rect { filter: drop-shadow(0 0 8px #facc15); }
+.film-vraag { font-size: clamp(1.4rem, 4vw, 2.1rem); font-weight: 600; }
+.film-vraag .gat { display: inline-block; min-width: 3.5em; margin: 0 6px; border-bottom: 4px dashed var(--geel); color: var(--geel); }
+.film-vraag .gat.ingevuld { border-bottom-style: solid; border-color: var(--groen); color: #86efac; animation: plop .4s; }
+.film-opties { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.film-opties .optie { min-width: 130px; }
+.optie.fout { animation: schud .4s; }
+@keyframes schud { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+.film-punten { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.film-punten li { background: #14532d; color: #dcfce7; padding: 10px 18px; border-radius: 14px; font-size: 1.25rem; font-weight: 600; animation: plop .5s both; }
+.film-balk { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #12174a; }
+.film-knop { border: 0; background: #282f6e; color: #fff; width: 44px; height: 44px; border-radius: 50%; font-size: 1.2rem; cursor: pointer; flex: none; }
+.film-knop:disabled { opacity: .35; cursor: not-allowed; }
+.film-knop:hover:not(:disabled) { background: var(--paars); }
+.film-lijn { flex: 1; display: flex; gap: 6px; align-items: center; }
+.film-punt { flex: 1; height: 10px; border: 0; border-radius: 99px; background: #282f6e; cursor: pointer; padding: 0; font-size: 0; position: relative; }
+.film-punt.vraag { height: 18px; font-size: .7rem; font-weight: 700; color: #fff; flex: 0 0 18px; border-radius: 50%; background: #6b21a8; }
+.film-punt.gezien { background: var(--groen); }
+.film-punt.nu { background: var(--geel); }
+.film-punt:disabled { cursor: not-allowed; }
+@media (max-width: 700px) {
+  .film-scherm { padding: 14px; min-height: 0; }
+  .film-blob { position: static; display: flex; justify-content: center; margin-bottom: 6px; }
+  .film-blob svg { width: 80px; height: 80px; }
+  .film-ballon::before { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .film-blob, .schip, .film-blob.praat svg { animation: none !important; } }
+
 /* ---------- mobiel ---------- */
 @media (max-width: 700px) {
   body { font-size: 16px; }

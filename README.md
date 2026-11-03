@@ -12,10 +12,12 @@ Welk leerdoel bij welke planeet hoort, staat in [LEERDOELEN.md](LEERDOELEN.md).
 - Een eigen inlog (gebruikersnaam + makkelijk wachtwoord). De voortgang wordt bewaard, dus ze gaan de volgende keer verder waar ze gebleven waren.
 - Een eigen **blob** die ze zelf maken (kleur, ogen, naam). Bij elke gehaalde planeet krijgt de blob een nieuw spulletje, zoals antennes, een ruimtehelm, een jetpack of een gouden kroon. De blob kan alle spulletjes tegelijk dragen.
 - **Ruimtekaart** met 9 planeten en 8 herhalingssterren ertussen. Een planeet gaat pas open als de vorige planeet én de herhalingsster daarna gehaald zijn.
+- **Uitlegfilm per planeet**: een interactieve film waarin de eigen blob van het kind de regel uitlegt. Woorden worden in beeld opgebouwd (*fiets + t = fietst*) en de blob praat met de voorleesstem van het apparaat (het tekstwolkje is altijd mee te lezen). Tussendoor stopt de film voor vragen die het kind goed moet beantwoorden om verder te gaan. De film is altijd terug te kijken vanaf het planeetscherm.
+- **Dagstart**: de eerste keer per dag dat een kind gaat oefenen, doet het eerst een **dagstart-herhaling**: 10 gemengde vragen over alle planeten die het al gehaald heeft, met uitleg na elke vraag. Daarna kijkt het de uitlegfilm van de planeet waar het mee bezig is. Pas dan mag het verder oefenen. Op de Aarde (nog niets gehaald) begint het meteen met de film. Een kind dat vandaag net een herhalingsster heeft gehaald, slaat de dagstart over.
 - **Oefenen** in rondes van 10 vragen: 70% zelf invullen in de zin, 30% meerkeuze. Na elke vraag volgt direct uitleg met de regel. Foute vragen komen terug tot ze goed zijn.
 - **Toets**: zijn alle 100 vragen goed gemaakt, dan volgt een toets van 10 vragen. Alle 10 goed? Dan is de planeet gehaald.
 - **Herhalingsster**: na elke planeet (behalve Pluto) volgt een herhalingsster met 10 gemengde vragen van alle planeten tot nu toe. Minstens 9 goed? Dan gaat de volgende planeet open. Leerlingen kunnen eerst oefenen met gemengde vragen. Het aantal vragen en de grens stel je in met `HERHALING_AANTAL` en `HERHALING_NODIG` in `lib/spel.js`.
-- **Munten**: 2 voor een goed ingevulde vraag, 1 voor meerkeuze of herhaling, 5 bonus per 5 goed op rij, 50 voor een gehaalde toets en 30 voor een herhalingsster.
+- **Munten**: 2 voor een goed ingevulde vraag, 1 voor meerkeuze of herhaling, 5 bonus per 5 goed op rij, 50 voor een gehaalde toets, 30 voor een herhalingsster, 10 voor de dagstart en 10 voor het kijken van de uitlegfilm.
 - **Sterrenwinkel**: met munten kopen leerlingen sterren voor 24 sterrenbeelden (spaarkaarten, samen 198 sterren, 5 tot 16 munten per ster). Is een kaart vol, dan gaat het sterrenbeeld stralen en opent de volgende kaart.
 - **Aliendierentuin (hele klas)**: elke 30 minuten dat de klas samen oefent **tijdens een oefenles**, komt er een nieuw aliendier bij (24 in totaal). Thuis oefenen kan altijd, maar dat telt niet mee voor de dierentuin. Per vraag tellen maximaal 60 seconden mee, zodat stilzitten niet telt.
 
@@ -27,7 +29,7 @@ Welk leerdoel bij welke planeet hoort, staat in [LEERDOELEN.md](LEERDOELEN.md).
 - Leerlingen toevoegen (meerdere tegelijk: één naam per regel), verwijderen, een nieuw wachtwoord geven, of naar een andere groep, planeet of herhalingsster zetten.
 - **Inlogkaartjes** om te printen en uit te knippen.
 - Per groep een overzicht van planeet, voortgang, percentage goed, meest gemaakte soort fout, oefentijd en laatst actief. Daarnaast de foutsoorten van de hele groep en de moeilijkste vragen.
-- Per leerling: voortgang per leerdoel, soorten fouten, toetsuitslagen en de laatste 40 fouten (wat de leerling schreef en wat het had moeten zijn).
+- Per leerling: hoe vaak de uitlegfilm per planeet bekeken is (🎬), de uitslagen van de dagstart-herhalingen, voortgang per leerdoel, soorten fouten, toetsuitslagen en de laatste 40 fouten (wat de leerling schreef en wat het had moeten zijn).
 - Per groep stel je in hoeveel minuten de klas samen moet oefenen voor een nieuw aliendier (standaard 30).
 
 De fouten worden automatisch ingedeeld in soorten: *t vergeten*, *t te veel*, *d en t verwisseld*, *te/de verwisseld ('t kofschip)*, *enkele/dubbele letter*, *ge- vergeten of te veel*, *sterk werkwoord zwak vervoegd*, *verkeerde vorm of tijd* en *enkelvoud/meervoud verwisseld*.

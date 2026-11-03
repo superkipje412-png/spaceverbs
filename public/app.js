@@ -71,7 +71,9 @@ async function toonNieuwDier(dier) {
 }
 
 // ================= router =================
+let stopFilm = () => {};
 async function route() {
+  stopFilm(); stopFilm = () => {}; // een uitlegfilm stopt met praten als je weggaat
   const pad = location.hash.slice(1) || '/';
   const delen = pad.split('/').filter(Boolean);
   document.body.classList.toggle('lk', IK.rol === 'leerkracht');
@@ -83,6 +85,8 @@ async function route() {
       if (delen[0] === 'oefenen') return schermOefenen(Number(delen[1]));
       if (delen[0] === 'toets') return schermToets(Number(delen[1]));
       if (delen[0] === 'ster') return schermSter(Number(delen[1]));
+      if (delen[0] === 'uitleg') return schermUitleg(Number(delen[1]));
+      if (delen[0] === 'dagstart') return delen[1] === 'start' ? schermOefenen(0, false, true) : schermDagstart();
       if (delen[0] === 'oefenen-ster') return schermOefenen(Number(delen[1]), true);
       if (delen[0] === 'ster-toets') return schermToets(Number(delen[1]), true);
       if (delen[0] === 'winkel') return schermWinkel();
@@ -179,9 +183,26 @@ function kopLeerling(st) {
 }
 function koppelKop() { const u = app.querySelector('#uit'); if (u) u.onclick = loguit; }
 
+// Waar moet de leerling eerst heen vandaag? (dagstart-herhaling of uitlegfilm)
+const eersteStapPad = st => st.eerste_stap === 'dagstart' ? '/dagstart' : st.eerste_stap === 'uitleg' ? '/uitleg/' + st.leerling.planeet : null;
+function eersteStapBanner(st) {
+  if (!st.eerste_stap) return '';
+  const p = st.planeten[st.leerling.planeet];
+  return `<a class="paneel stap-banner" href="#${eersteStapPad(st)}">
+    <span class="stap-ico">${st.eerste_stap === 'dagstart' ? '🌅' : '🎬'}</span>
+    <span><b>${st.eerste_stap === 'dagstart' ? 'Begin met je dagstart-herhaling!' : `Bekijk eerst de uitlegfilm van ${esc(p.naam)}!`}</b><br>
+    <small class="zacht">${st.eerste_stap === 'dagstart' ? `Eerst herhaal je wat je al kunt. Daarna kijk je de uitlegfilm en ga je verder op ${esc(p.naam)}.` : 'Daarna mag je verder oefenen.'}</small></span>
+    <span class="knop geel">Start →</span></a>`;
+}
+
 async function schermKaart() {
   const st = await api('GET', '/api/status');
   if (!st.leerling.blob) return ga('/blob');
+  // Bij het begin van de dag één keer automatisch naar de eerste stap sturen
+  const sleutel = 'sv-stap-' + st.leerling.id + '-' + st.eerste_stap + '-' + new Date().toDateString();
+  let alGestuurd = false;
+  try { alGestuurd = sessionStorage.getItem(sleutel) === '1'; sessionStorage.setItem(sleutel, '1'); } catch { /* geen opslag */ }
+  if (st.eerste_stap && !alGestuurd) return ga(eersteStapPad(st));
   const huidig = st.planeten.find(p => p.status === 'huidig');
   const ster = st.sterren.find(s => s.status === 'huidig');
   const planeetStop = (p, i) => `
@@ -225,6 +246,7 @@ async function schermKaart() {
         <div class="balk mini-balk"><div style="width:${Math.round(st.dierentuin.naar_volgende * 100)}%"></div></div></div>
       </a>
     </div>
+    ${eersteStapBanner(st)}
     <div class="reis">
       <svg class="pad" aria-hidden="true"><path stroke="#6366f1" stroke-width="3" stroke-dasharray="8 10" fill="none" opacity=".7"/></svg>
       ${st.planeten.map((p, i) => planeetStop(p, i) + (st.sterren[i] ? sterStop(st.sterren[i]) : '')).join('')}
@@ -255,6 +277,45 @@ function tekenPad() {
   svg.querySelector('path').setAttribute('d', d);
 }
 window.addEventListener('resize', tekenPad);
+
+async function schermDagstart() {
+  const st = await api('GET', '/api/status');
+  if (st.eerste_stap !== 'dagstart') return ga(eersteStapPad(st) || '/');
+  const gehaald = st.planeten.filter(p => p.status === 'klaar');
+  app.innerHTML = kopLeerling(st) + `<div class="wrap">
+    <div class="paneel" style="margin-top:16px;text-align:center">
+      <div class="zweef">${blobSVG(st.leerling.blob, 150)}</div>
+      <h1>🌅 Goedendag, ${esc(st.leerling.naam.split(' ')[0])}!</h1>
+      <p style="font-size:1.2rem;max-width:640px;margin:0 auto 12px">Voordat je verdergaat, laat je eerst zien wat je nog weet. Je krijgt <b>10 vragen</b> van de planeten die je al gehaald hebt. Na elke vraag zie je meteen of het goed was.</p>
+      <div class="voorbeelden" style="justify-content:center">${gehaald.map(p => `<span>${p.naam}: ${esc(p.titel)}</span>`).join('')}</div>
+      <p class="zacht">Daarna kijk je de uitlegfilm van ${esc(st.planeten[st.leerling.planeet].naam)} en dan ga je verder met oefenen.</p>
+      <div class="knoppen" style="justify-content:center"><a class="knop groen groot" href="#/dagstart/start">🚀 Start de herhaling</a></div>
+    </div>
+  </div>`;
+  koppelKop();
+}
+
+async function schermUitleg(p) {
+  const st = await api('GET', '/api/status');
+  const planeet = st.planeten[p];
+  if (!planeet || planeet.status === 'slot') return ga('/');
+  if (planeet.status === 'huidig' && st.eerste_stap === 'dagstart') return ga('/dagstart');
+  app.innerHTML = kopLeerling(st) + `<div class="wrap">
+    <a href="#/planeet/${p}" class="knop klein grijs">← Terug</a>
+    <div id="film" style="margin-top:14px"></div>
+    <p class="zacht" style="text-align:center"><small>Tip: zet je geluid aan. Hoor je niets? Lees dan mee in het tekstwolkje. Met ⏸ zet je de film op pauze.</small></p>
+  </div>`;
+  koppelKop();
+  stopFilm = window.speelUitleg(app.querySelector('#film'), {
+    scenes: window.UITLEG[p], blob: st.leerling.blob, blobSVG, titel: `Uitlegfilm ${planeet.naam}: ${planeet.titel}`,
+    onKlaar: async () => {
+      const r = await api('POST', '/api/uitleg/klaar', { planeet: p });
+      if (r.verdiend) confetti();
+      await modal(`<h2>Uitlegfilm klaar! 🎬</h2>${r.verdiend ? `<p>Je verdiende <span class="prijs">${r.verdiend} ${munt()}</span></p>` : ''}<p>Nu weet je hoe het werkt. Tijd om te oefenen!</p>`, { sluitKnop: '🚀 Oefenen' });
+      ga(planeet.status === 'huidig' || planeet.status === 'klaar' ? '/oefenen/' + p : '/planeet/' + p);
+    }
+  });
+}
 
 async function schermSter(k) {
   const st = await api('GET', '/api/status');
@@ -308,8 +369,11 @@ async function schermPlaneet(i) {
       <p class="zacht" style="margin-bottom:6px">Voorbeelden:</p>
       <div class="voorbeelden">${p.voorbeelden.map(v => `<span>${esc(v)}</span>`).join('')}</div>
       <div class="knoppen">
-        <a class="knop groen groot" href="#/oefenen/${i}">${p.gedaan >= p.totaal ? '🔁 Herhalen' : '🚀 Oefenen (10 vragen)'}</a>
-        ${p.toets_open ? `<a class="knop geel groot" href="#/toets/${i}">🏁 Doe de toets!</a>` : ''}
+        ${p.status === 'huidig' && st.eerste_stap === 'dagstart' ? '<a class="knop geel groot" href="#/dagstart">🌅 Eerst: dagstart-herhaling</a>'
+          : p.status === 'huidig' && st.eerste_stap === 'uitleg' ? `<a class="knop geel groot" href="#/uitleg/${i}">🎬 Eerst: bekijk de uitlegfilm</a>`
+          : `<a class="knop groen groot" href="#/oefenen/${i}">${p.gedaan >= p.totaal ? '🔁 Herhalen' : '🚀 Oefenen (10 vragen)'}</a>
+             ${p.toets_open ? `<a class="knop geel groot" href="#/toets/${i}">🏁 Doe de toets!</a>` : ''}
+             <a class="knop blauw" href="#/uitleg/${i}">🎬 Uitlegfilm</a>`}
       </div>
       ${p.status === 'huidig' && !p.toets_open ? `<p class="zacht">Maak alle ${p.totaal} vragen goed. Dan mag je de toets doen. Haal je 10 van de 10? Dan vlieg je door naar de volgende planeet!</p>` : ''}
       ${p.toets_open ? '<p class="zacht">Je hebt alle vragen goed gedaan! In de toets krijg je 10 vragen. Heb je ze <b>allemaal</b> goed? Dan vlieg je naar de volgende planeet.</p>' : ''}
@@ -326,12 +390,18 @@ function zinHTML(v, invoer) {
   return `${esc(voor)}${gat}${esc(na)} <span class="ww">(${esc(v.ww)})</span>`;
 }
 
-async function schermOefenen(i, ster = false) {
+// ster = oefenen voor een herhalingsster; dagstart = de dagelijkse herhaling (telt als toets, met uitleg na elke vraag)
+async function schermOefenen(i, ster = false, dagstart = false) {
   const st = await api('GET', '/api/status');
-  const ronde = await api('GET', ster ? '/api/oefenen?ster=' + i : '/api/oefenen?planeet=' + i);
-  const terug = ster ? '#/ster/' + i : '#/planeet/' + i;
+  if (dagstart) i = st.leerling.planeet;
+  let ronde;
+  try {
+    ronde = dagstart ? await api('POST', '/api/dagstart/start', {})
+      : await api('GET', ster ? '/api/oefenen?ster=' + i : '/api/oefenen?planeet=' + i);
+  } catch (e) { await modal(`<p>${esc(e.message)}</p>`); return ga(st.eerste_stap === 'uitleg' ? '/uitleg/' + st.leerling.planeet : '/'); }
+  const terug = dagstart ? '#/' : ster ? '#/ster/' + i : '#/planeet/' + i;
   const p = st.planeten[i];
-  let nr = 0, goedAantal = 0, verdiendTotaal = 0, gedaan = p.gedaan, munten = st.leerling.munten, reeks = st.leerling.reeks;
+  let nr = 0, goedAantal = 0, verdiendTotaal = 0, gedaan = p.gedaan, munten = st.leerling.munten, reeks = st.leerling.reeks, dagstartUitslag = null;
   const uitslagen = [];
 
   const teken = () => {
@@ -340,7 +410,8 @@ async function schermOefenen(i, ster = false) {
     app.innerHTML = `
       <div class="oefen-kop wrap">
         <a href="${terug}" class="knop klein grijs" aria-label="Stoppen">✕</a>
-        ${ster ? `<div style="text-align:center"><b>⭐ Herhalingsster: oefenen</b><small class="zacht" style="display:block">Vragen van alle planeten door elkaar</small></div>` : `<div class="voortgang">
+        ${dagstart ? `<div style="text-align:center"><b>🌅 Dagstart-herhaling</b><small class="zacht" style="display:block">Wat weet je nog van de planeten die je al gehaald hebt?</small></div>`
+          : ster ? `<div style="text-align:center"><b>⭐ Herhalingsster: oefenen</b><small class="zacht" style="display:block">Vragen van alle planeten door elkaar</small></div>` : `<div class="voortgang">
           <div class="balk"><div style="width:${procent}%"></div></div>
           <span class="raketje" style="left:${procent}%">${raketSVG(34)}</span>
           <small>${p.naam}: ${gedaan} / ${p.totaal} goed</small>
@@ -350,7 +421,7 @@ async function schermOefenen(i, ster = false) {
       <div class="wrap">
         <div class="paneel vraag-kaart">
           <div class="soort">Vraag ${nr + 1} van ${ronde.vragen.length} · ${v.type === 'mk' ? 'Kies het goede antwoord' : 'Typ het werkwoord in de zin'}
-            ${reeks >= 3 ? `<span class="reeks"> · 🔥 ${reeks} op rij</span>` : ''}</div>
+            ${reeks >= 3 && !dagstart ? `<span class="reeks"> · 🔥 ${reeks} op rij</span>` : ''}</div>
           <div class="puntjes">${ronde.vragen.map((_, k) => `<i class="${k < nr ? (uitslagen[k] ? 'goed' : 'fout') : k === nr ? 'nu' : ''}"></i>`).join('')}</div>
           <p class="zin">${zinHTML(v, v.type === 'open')}</p>
           ${v.type === 'mk'
@@ -367,14 +438,18 @@ async function schermOefenen(i, ster = false) {
       bezig = true;
       const sec = (performance.now() - start) / 1000;
       let r;
-      try { r = await api('POST', '/api/antwoord', { id: v.id, antwoord, sec }); }
+      try {
+        r = dagstart ? await api('POST', '/api/toets/antwoord', { toets_id: ronde.toets_id, id: v.id, antwoord, sec })
+          : await api('POST', '/api/antwoord', { id: v.id, antwoord, sec });
+      }
       catch (e) { bezig = false; return modal(`<p>${esc(e.message)}</p>`); }
       uitslagen[nr] = r.goed;
       if (r.goed) goedAantal++;
       verdiendTotaal += r.verdiend + r.bonus;
       munten = r.munten; reeks = r.reeks;
       app.querySelector('#mt').textContent = munten;
-      if (!ster) {
+      if (dagstart && r.klaar) dagstartUitslag = r;
+      if (!ster && !dagstart) {
         gedaan = r.gedaan;
         app.querySelector('.balk > div').style.width = Math.min(100, gedaan / p.totaal * 100) + '%';
         app.querySelector('.raketje').style.left = Math.min(100, gedaan / p.totaal * 100) + '%';
@@ -416,6 +491,18 @@ async function schermOefenen(i, ster = false) {
   };
 
   const klaar = () => {
+    if (dagstart) {
+      confetti();
+      app.innerHTML = `<div class="wrap"><div class="paneel resultaat">
+        <div class="zweef">${blobSVG(st.leerling.blob, 140)}</div>
+        <h1>Dagstart klaar! 🌅</h1>
+        <p class="groot-getal">${goedAantal} / ${ronde.vragen.length}</p>
+        <p>Je verdiende <span class="prijs">${verdiendTotaal + (dagstartUitslag?.dagstart_bonus || 0)} ${munt()}</span></p>
+        <p style="font-size:1.15rem">Nu kijk je de <b>uitlegfilm</b> van ${esc(p.naam)}. Daarna mag je verder oefenen!</p>
+        <div class="knoppen" style="justify-content:center"><a class="knop geel groot" href="#/uitleg/${i}">🎬 Naar de uitlegfilm</a></div>
+      </div></div>`;
+      return;
+    }
     const toetsOpen = !ster && gedaan >= p.totaal && p.status === 'huidig';
     const sterOpen = ster && st.sterren[i].status === 'huidig';
     if (goedAantal >= 8) confetti();
@@ -857,7 +944,7 @@ async function lkLeerling(id, melding = '') {
       <div class="kaart"><h2>🪐 Voortgang per leerdoel</h2>
         ${d.perPlaneet.map((p, i) => `<div style="margin:10px 0">
           <div class="rij tussen"><span><b>${i + 1}. ${p.naam}</b> <small class="zacht">${esc(p.titel)}</small></span>
-          <small>${i < l.planeet ? '<span class="pill groen">gehaald</span>' : i === l.planeet ? '<span class="pill geel">bezig</span>' : ''} ${p.percentage_goed !== null ? `${p.percentage_goed}% goed` : ''}</small></div>
+          <small>${p.uitleg ? `<span class="pill" title="Uitlegfilm bekeken">🎬 ${p.uitleg}×</span> ` : ''}${i < l.planeet ? '<span class="pill groen">gehaald</span>' : i === l.planeet ? '<span class="pill geel">bezig</span>' : ''} ${p.percentage_goed !== null ? `${p.percentage_goed}% goed` : ''}</small></div>
           <div class="balk"><div style="width:${p.gedaan / p.totaal * 100}%"></div></div>
         </div>`).join('')}
       </div>

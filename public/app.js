@@ -99,6 +99,7 @@ async function route() {
     if (delen[0] === 'leerling') return lkLeerling(Number(delen[1]));
     if (delen[0] === 'leerdoelen') return lkLeerdoelen();
     if (delen[0] === 'collegas') return lkCollegas();
+    if (delen[0] === 'stem') return lkStem(Number(delen[1] ?? -1));
     return lkGroepen();
   } catch (e) {
     app.innerHTML = `<div class="wrap"><div class="fout-melding">${esc(e.message)}</div><a class="knop" href="#/">Terug</a></div>`;
@@ -303,11 +304,13 @@ async function schermUitleg(p) {
   app.innerHTML = kopLeerling(st) + `<div class="wrap">
     <a href="#/planeet/${p}" class="knop klein grijs">← Terug</a>
     <div id="film" style="margin-top:14px"></div>
-    <p class="zacht" style="text-align:center"><small>Tip: zet je geluid aan. Hoor je niets? Lees dan mee in het tekstwolkje. Met ⏸ zet je de film op pauze.</small></p>
+    <p class="zacht" style="text-align:center"><small>Tip: zet je geluid aan. Lees mee in het tekstwolkje. Met ⏸ zet je de film op pauze.</small></p>
   </div>`;
   koppelKop();
+  const ingesproken = new Set((await api('GET', '/api/stem').catch(() => ({ sleutels: [] }))).sleutels);
   stopFilm = window.speelUitleg(app.querySelector('#film'), {
-    scenes: window.UITLEG[p], blob: st.leerling.blob, blobSVG, titel: `Uitlegfilm ${planeet.naam}: ${planeet.titel}`,
+    scenes: window.UITLEG[p], planeet: p, blob: st.leerling.blob, blobSVG, titel: `Uitlegfilm ${planeet.naam}: ${planeet.titel}`,
+    stem: { heeft: k => ingesproken.has(k), url: k => '/api/stem/' + k },
     onKlaar: async () => {
       const r = await api('POST', '/api/uitleg/klaar', { planeet: p });
       if (r.verdiend) confetti();
@@ -676,10 +679,23 @@ async function schermWinkel() {
         ${sterrenbeeldSVG(k, 260)}
         <p style="margin:8px 0 0">${k.gekocht.length} / ${k.sterren.length} sterren
         ${!k.vol ? ` · <span class="prijs">${k.prijs} ${munt(18)}</span> per ster` : ''}</p>
-        ${!k.open ? '<p class="zacht" style="margin:4px 0 0"><small>Maak eerst de kaart hiervoor vol.</small></p>' : !k.vol ? '<p class="zacht" style="margin:4px 0 0"><small>Klik op een lege ster om hem te kopen.</small></p>' : ''}
+        ${!k.open ? '<p class="zacht" style="margin:4px 0 0"><small>Maak eerst de kaart hiervoor vol.</small></p>' : !k.vol ? `<p class="zacht" style="margin:4px 0 8px"><small>Klik op een lege ster om hem te kopen, of:</small></p>
+          <button class="knop klein ${w.munten >= (k.sterren.length - k.gekocht.length) * k.prijs ? 'geel' : 'grijs'}" data-alles="${k.id}">✨ Koop alle ${k.sterren.length - k.gekocht.length} sterren · ${(k.sterren.length - k.gekocht.length) * k.prijs} ${munt(16)}</button>` : ''}
       </div>`).join('')}</div>
   </div>`;
   koppelKop();
+  app.querySelectorAll('[data-alles]').forEach(b => b.onclick = async () => {
+    const kaart = w.kaarten.find(k => k.id === b.dataset.alles);
+    const aantal = kaart.sterren.length - kaart.gekocht.length, kosten = aantal * kaart.prijs;
+    if (w.munten < kosten) return modal(`<h2>Nog even sparen! 🪙</h2><p>Het hele sterrenbeeld kost nog <b>${kosten}</b> munten. Jij hebt er ${w.munten}. Je kunt ook één ster tegelijk kopen!</p>`);
+    if (!await vraagModal(`<h2>Heel ${esc(kaart.naam)} kopen?</h2><p>Je koopt in één keer alle <b>${aantal}</b> sterren die nog leeg zijn, voor <span class="prijs">${kosten} ${munt()}</span>.</p>`, 'Ja, alles kopen!', 'Nee')) return;
+    try {
+      const r = await api('POST', '/api/winkel/koop-alles', { beeld: kaart.id });
+      confetti();
+      await modal(`<h2>${esc(r.naam)} is compleet! ✨</h2><p>Je kocht ${r.aantal} sterren in één keer. De volgende spaarkaart is nu open!</p>`);
+      route();
+    } catch (e) { modal(`<p>${esc(e.message)}</p>`); }
+  });
   app.querySelectorAll('.ster.koop').forEach(s => {
     const kaart = w.kaarten.find(k => k.id === s.dataset.beeld);
     if (!kaart.open) return;
@@ -731,6 +747,7 @@ function kopLk(actief) {
     <nav>
       <a href="#/" class="${actief === 'groepen' ? 'aan' : ''}">👥 Groepen</a>
       <a href="#/leerdoelen" class="${actief === 'leerdoelen' ? 'aan' : ''}">🪐 Leerdoelen & vragen</a>
+      <a href="#/stem" class="${actief === 'stem' ? 'aan' : ''}">🎙️ Stem inspreken</a>
       ${IK.leerkracht?.beheerder ? `<a href="#/collegas" class="${actief === 'collegas' ? 'aan' : ''}">🔐 Collega's</a>` : ''}
       <a href="#" id="uit">Uitloggen</a>
     </nav></div></header>`;
@@ -986,6 +1003,115 @@ async function lkLeerling(id, melding = '') {
     if (!await vraagModal(`<h2>${esc(l.naam)} verwijderen?</h2><p>De leerling en alle voortgang worden verwijderd.</p>`, 'Verwijderen', 'Annuleren')) return;
     await api('DELETE', '/api/lk/leerlingen/' + id);
     ga('/groep/' + l.groep_id);
+  };
+}
+
+// Alle zinnen die de blob in de films zegt, met de sleutel waaronder de opname wordt bewaard
+const ALGEMENE_ZINNEN = [
+  { sleutel: 'beurt', tekst: 'Jouw beurt! Kies het goede antwoord.', wanneer: 'Bij elke vraag in een film' },
+  { sleutel: 'goed', tekst: 'Goed zo!', wanneer: 'Als het antwoord goed is (daarna volgt de uitleg van die vraag)' },
+  { sleutel: 'fout', tekst: 'Bijna!', wanneer: 'Als het antwoord fout is (daarna volgt de uitleg van die vraag)' },
+  { sleutel: 'opnieuw', tekst: 'Probeer het nog eens.', wanneer: 'Na de uitleg bij een fout antwoord' }
+];
+function filmZinnen(p) {
+  return window.UITLEG[p].map((s, i) => s.type === 'vraag'
+    ? { sleutel: `p${p}-${i}-hint`, tekst: s.hint, wanneer: `Uitleg bij de vraag "${s.vraag}"` }
+    : { sleutel: `p${p}-${i}`, tekst: s.zeg, wanneer: null });
+}
+
+let opnameStream = null, opnameRecorder = null;
+async function lkStem(film = -1) {
+  stopFilm(); stopFilm = () => {};
+  const d = await api('GET', '/api/lk/opnames');
+  const heb = new Set(d.opnames.map(o => o.sleutel));
+  const tabs = [{ naam: 'Algemeen', zinnen: ALGEMENE_ZINNEN }, ...PLANEETNAMEN.map((n, p) => ({ naam: n, zinnen: filmZinnen(p) }))];
+  const totaal = tabs.reduce((s, t) => s + t.zinnen.length, 0);
+  const klaar = tabs.reduce((s, t) => s + t.zinnen.filter(z => heb.has(z.sleutel)).length, 0);
+  const tab = tabs[film + 1] || tabs[0];
+  const kanOpnemen = !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+  app.innerHTML = kopLk('stem') + `<div class="wrap">
+    <h1 style="margin-top:12px">🎙️ Jouw stem in de uitlegfilms</h1>
+    <p class="zacht">Spreek de zinnen in die de blob in de uitlegfilms zegt. Je leerlingen horen dan jouw stem. Zinnen die je (nog) niet inspreekt, staan alleen als tekst in het wolkje.</p>
+    <div class="kaart">
+      <div class="rij tussen"><b>${klaar} van ${totaal} zinnen ingesproken</b><span class="zacht">Tip: spreek rustig en enthousiast, in een stille ruimte.</span></div>
+      <div class="balk" style="margin-top:8px"><div style="width:${klaar / totaal * 100}%"></div></div>
+    </div>
+    ${kanOpnemen ? '' : `<div class="fout-melding">Opnemen werkt hier niet. Open SpaceVerbs op de computer waar het draait via <b>http://localhost:3000</b> (of online via https), en gebruik Chrome, Edge of Safari.</div>`}
+    <div class="stem-tabs">${tabs.map((t, k) => {
+      const n = t.zinnen.filter(z => heb.has(z.sleutel)).length;
+      return `<a href="#/stem/${k - 1}" class="${t === tab ? 'aan' : ''}">${t.naam} <small>${n}/${t.zinnen.length}</small></a>`;
+    }).join('')}</div>
+    <div class="kaart">
+      <div class="rij tussen" style="margin-bottom:6px"><h2 style="margin:0">${tab === tabs[0] ? 'Algemene zinnen (in alle films)' : `Uitlegfilm ${tab.naam}`}</h2>
+        ${film >= 0 ? '<button class="knop klein blauw" id="bekijk">▶ Film bekijken met jouw stem</button>' : ''}</div>
+      <div id="voorbeeld"></div>
+      <div class="zinnen">${tab.zinnen.map((z, k) => `<div class="zin-rij ${heb.has(z.sleutel) ? 'heb' : ''}" data-sleutel="${z.sleutel}">
+        <span class="zin-nr">${k + 1}</span>
+        <div class="zin-tekst">${z.wanneer ? `<small class="zacht">${esc(z.wanneer)}</small><br>` : ''}${esc(z.tekst)}</div>
+        <div class="acties">
+          <span class="pill ${heb.has(z.sleutel) ? 'groen' : ''}">${heb.has(z.sleutel) ? '✓ ingesproken' : 'nog niet'}</span>
+          <button class="knop klein rood opneem" ${kanOpnemen ? '' : 'disabled'}>⏺ ${heb.has(z.sleutel) ? 'Opnieuw' : 'Opnemen'}</button>
+          ${heb.has(z.sleutel) ? '<button class="knop klein grijs luister">▶</button><button class="knop klein grijs wis" title="Verwijderen">🗑️</button>' : ''}
+        </div></div>`).join('')}</div>
+    </div>
+  </div>`;
+  koppelLk();
+  let speler = null;
+  const stopSpeler = () => { if (speler) { speler.pause(); speler = null; } };
+  app.querySelectorAll('.zin-rij').forEach(rij => {
+    const sleutel = rij.dataset.sleutel;
+    const knop = rij.querySelector('.opneem');
+    knop.onclick = async () => {
+      stopSpeler();
+      if (opnameRecorder && opnameRecorder.state === 'recording') {
+        if (opnameRecorder.sleutel === sleutel) opnameRecorder.stop();
+        return;
+      }
+      try {
+        opnameStream = opnameStream || await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      } catch {
+        return modal('<h2>Geen microfoon</h2><p>SpaceVerbs mag je microfoon niet gebruiken. Klik in de adresbalk op het slotje of het microfoon-icoon en kies <b>Toestaan</b>.</p>');
+      }
+      const stukjes = [];
+      opnameRecorder = new MediaRecorder(opnameStream);
+      opnameRecorder.sleutel = sleutel;
+      opnameRecorder.ondataavailable = e => e.data.size && stukjes.push(e.data);
+      opnameRecorder.onstop = async () => {
+        const blob = new Blob(stukjes, { type: opnameRecorder.mimeType || 'audio/webm' });
+        const data = await new Promise(r => { const f = new FileReader(); f.onload = () => r(String(f.result).split(',')[1]); f.readAsDataURL(blob); });
+        try {
+          await api('PUT', '/api/lk/opnames/' + sleutel, { mime: blob.type.split(';')[0] || 'audio/webm', data });
+          await lkStem(film);
+          const r = app.querySelector(`[data-sleutel="${sleutel}"]`);
+          r?.classList.add('net'); r?.querySelector('.luister')?.click(); // meteen terugluisteren
+        } catch (e) { modal(`<p>${esc(e.message)}</p>`); lkStem(film); }
+      };
+      opnameRecorder.start();
+      knop.textContent = '⏹ Stop';
+      knop.classList.add('bezig');
+      rij.classList.add('opnemen');
+      setTimeout(() => { if (opnameRecorder?.state === 'recording' && opnameRecorder.sleutel === sleutel) opnameRecorder.stop(); }, 60000);
+    };
+    const luister = rij.querySelector('.luister');
+    if (luister) luister.onclick = () => { stopSpeler(); speler = new Audio('/api/lk/opnames/' + sleutel + '?t=' + Date.now()); speler.play(); };
+    const wis = rij.querySelector('.wis');
+    if (wis) wis.onclick = async () => {
+      if (!await vraagModal('<h2>Opname verwijderen?</h2><p>Deze zin staat dan weer alleen als tekst in de film.</p>', 'Verwijderen', 'Annuleren')) return;
+      await api('DELETE', '/api/lk/opnames/' + sleutel);
+      lkStem(film);
+    };
+  });
+  const bekijk = app.querySelector('#bekijk');
+  if (bekijk) bekijk.onclick = () => {
+    stopFilm();
+    const vak = app.querySelector('#voorbeeld');
+    vak.className = 'voorbeeld-film';
+    stopFilm = window.speelUitleg(vak, {
+      scenes: window.UITLEG[film], planeet: film, blob: { kleur: '#a855f7', ogen: 2, accessoires: ['antenne'] }, blobSVG,
+      titel: `Voorbeeld: uitlegfilm ${PLANEETNAMEN[film]}`, stem: { heeft: k => heb.has(k), url: k => '/api/lk/opnames/' + k },
+      onKlaar: () => { vak.innerHTML = ''; vak.className = ''; }
+    });
+    vak.scrollIntoView({ behavior: 'smooth' });
   };
 }
 

@@ -1,38 +1,33 @@
-// Speler voor de interactieve uitlegfilms. De blob van het kind vertelt (met de voorleesstem van het apparaat),
-// de woorden worden in beeld opgebouwd en bij vragen wacht de film tot het kind het goede antwoord kiest.
+// Speler voor de interactieve uitlegfilms. De blob van het kind vertelt met de ingesproken stem van de leerkracht;
+// is een zin (nog) niet ingesproken, dan staat hij alleen in het tekstwolkje. De woorden worden in beeld opgebouwd
+// en bij vragen wacht de film tot het kind het goede antwoord kiest.
 (() => {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const PER_WOORD = 430; // leestijd per woord als er geen stem is (ms)
+  const PER_WOORD = 430; // leestijd per woord als een zin niet ingesproken is (ms)
 
-  // ---------- voorleesstem ----------
-  let stemAan = true;
-  try { stemAan = localStorage.getItem('sv-stem') !== 'uit'; } catch { /* geen opslag */ }
-  const kanPraten = 'speechSynthesis' in window;
-  function nlStem() {
-    const stemmen = kanPraten ? speechSynthesis.getVoices() : [];
-    return stemmen.find(v => /^nl[-_]NL/i.test(v.lang)) || stemmen.find(v => /^nl/i.test(v.lang)) || null;
-  }
-  // Spreekt de tekst uit en roept klaar() aan als hij uitgesproken is (of na de leestijd, als er geen stem is)
-  function spreek(tekst, klaar) {
-    const schoon = tekst.replace(/<[^>]+>/g, '').replace(/’/g, "'");
+  let geluidAan = true;
+  try { geluidAan = localStorage.getItem('sv-stem') !== 'uit'; } catch { /* geen opslag */ }
+
+  // Speelt de ingesproken zinnen (sleutels) na elkaar af en roept daarna klaar() aan.
+  // Zonder opname (of met het geluid uit) wacht hij zo lang als het lezen van de tekst duurt.
+  function spreek(tekst, klaar, sleutels, stem) {
+    const schoon = tekst.replace(/<[^>]+>/g, '');
     const leestijd = Math.max(1800, schoon.split(/\s+/).length * PER_WOORD);
-    let gedaan = false;
-    const einde = () => { if (!gedaan) { gedaan = true; clearTimeout(reserve); klaar(); } };
-    const stem = stemAan && kanPraten ? nlStem() : null;
-    let reserve;
-    if (stem) {
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(schoon);
-      u.voice = stem; u.lang = stem.lang; u.rate = 0.92; u.pitch = 1.1;
-      u.onend = einde; u.onerror = einde;
-      speechSynthesis.speak(u);
-      reserve = setTimeout(einde, leestijd * 2.5 + 3000); // sommige browsers vergeten 'onend'
-    } else {
-      reserve = setTimeout(einde, leestijd);
-    }
-    return () => { gedaan = true; clearTimeout(reserve); if (kanPraten) speechSynthesis.cancel(); };
+    const lijst = geluidAan ? sleutels.filter(k => stem.heeft(k)) : [];
+    let gestopt = false, audio = null, timer = null;
+    const einde = () => { if (!gestopt) { gestopt = true; clearTimeout(timer); klaar(); } };
+    const volgende = n => {
+      if (gestopt) return;
+      if (n >= lijst.length) return einde();
+      audio = new Audio(stem.url(lijst[n]));
+      audio.onended = () => volgende(n + 1);
+      audio.onerror = () => volgende(n + 1);
+      audio.play().catch(() => { lijst.length = 0; timer = setTimeout(einde, leestijd); }); // geluid geblokkeerd: dan maar lezen
+    };
+    if (lijst.length) volgende(0);
+    else timer = setTimeout(einde, leestijd);
+    return () => { gestopt = true; clearTimeout(timer); if (audio) { audio.pause(); audio.src = ''; } };
   }
-  if (kanPraten) speechSynthesis.getVoices(); // stemmen alvast laden
 
   // ---------- beelden per scène ----------
   const token = ([t, soort], i) => `<span class="tk tk-${soort}" style="animation-delay:${i * 0.18}s">${esc(t)}</span>`;
@@ -55,7 +50,8 @@
   }
 
   // ---------- de speler ----------
-  window.speelUitleg = function (el, { scenes, blob, titel, blobSVG, onKlaar }) {
+  // stem = { heeft(sleutel), url(sleutel) }; planeet = nummer van de film (voor de sleutels van de zinnen)
+  window.speelUitleg = function (el, { scenes, planeet, stem, blob, titel, blobSVG, onKlaar }) {
     let i = 0, verst = 0, auto = true, sceneKlaar = false;
     let stopStem = () => {}, timers = [];
     const wacht = (ms, f) => timers.push(setTimeout(f, ms));
@@ -73,18 +69,19 @@
         <button class="film-knop" data-k="pauze" aria-label="Pauze">⏸</button>
         <button class="film-knop" data-k="verder" aria-label="Volgende">⏭</button>
         <div class="film-lijn">${scenes.map((s, k) => `<button class="film-punt ${s.type === 'vraag' ? 'vraag' : ''}" data-s="${k}" aria-label="Deel ${k + 1}">${s.type === 'vraag' ? '?' : ''}</button>`).join('')}</div>
-        <button class="film-knop" data-k="stem" aria-label="Geluid aan of uit">${stemAan ? '🔊' : '🔇'}</button>
+        <button class="film-knop" data-k="stem" aria-label="Geluid aan of uit">${geluidAan ? '🔊' : '🔇'}</button>
       </div>
     </div>`;
     const $ = s => el.querySelector(s);
     const ballon = $('.film-ballon'), beeld = $('.film-beeld'), blobEl = $('.film-blob');
 
-    function praat(tekst, klaar) {
+    const sleutel = deel => `p${planeet}-${i}${deel ? '-' + deel : ''}`;
+    function praat(tekst, klaar, sleutels = [sleutel()]) {
       ballon.innerHTML = tekst;
       ballon.classList.remove('nieuw'); void ballon.offsetWidth; ballon.classList.add('nieuw');
       blobEl.classList.add('praat');
       stopStem();
-      stopStem = spreek(tekst, () => { blobEl.classList.remove('praat'); klaar && klaar(); });
+      stopStem = spreek(tekst, () => { blobEl.classList.remove('praat'); klaar && klaar(); }, sleutels, stem);
     }
     function balk() {
       $('.film-teller').textContent = `${i + 1} / ${scenes.length}`;
@@ -148,7 +145,7 @@
         const [voor, na] = s.vraag.split('___');
         beeld.innerHTML = `<div class="film-vraag">${esc(voor)}<span class="gat">?</span>${esc(na ?? '')}</div>
           <div class="film-opties">${s.opties.map(o => `<button class="optie" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
-        praat('Jouw beurt! Kies het goede antwoord.');
+        praat('Jouw beurt! Kies het goede antwoord.', null, ['beurt']);
         beeld.querySelectorAll('.optie').forEach(b => b.onclick = () => {
           if (sceneKlaar) return;
           if (b.dataset.o === s.juist) {
@@ -156,11 +153,11 @@
             beeld.querySelector('.gat').textContent = s.juist;
             beeld.querySelector('.gat').classList.add('ingevuld');
             beeld.querySelectorAll('.optie').forEach(x => { x.disabled = true; });
-            const lof = ['Goed zo!', 'Super!', 'Helemaal goed!', 'Knap!'][Math.floor(Math.random() * 4)];
-            praat(`✅ ${lof} ${esc(s.hint)}`, () => { sceneKlaar = true; verst = Math.max(verst, i + 1); balk(); if (auto) wacht(900, () => ga(i + 1)); });
+            praat(`✅ Goed zo! ${esc(s.hint)}`, () => { sceneKlaar = true; verst = Math.max(verst, i + 1); balk(); if (auto) wacht(900, () => ga(i + 1)); },
+              ['goed', sleutel('hint')]);
           } else {
             b.classList.add('fout'); b.disabled = true;
-            praat(`💫 Bijna! ${esc(s.hint)} Probeer het nog eens.`);
+            praat(`💫 Bijna! ${esc(s.hint)} Probeer het nog eens.`, null, ['fout', sleutel('hint'), 'opnieuw']);
           }
         });
       } else if (s.type === 'klaar') {
@@ -186,10 +183,10 @@
         else { opruimen(); blobEl.classList.remove('praat'); balk(); }
       }
       if (k === 'stem') {
-        stemAan = !stemAan;
-        try { localStorage.setItem('sv-stem', stemAan ? 'aan' : 'uit'); } catch { /* geen opslag */ }
-        e.target.textContent = stemAan ? '🔊' : '🔇';
-        if (!stemAan && kanPraten) speechSynthesis.cancel();
+        geluidAan = !geluidAan;
+        try { localStorage.setItem('sv-stem', geluidAan ? 'aan' : 'uit'); } catch { /* geen opslag */ }
+        e.target.textContent = geluidAan ? '🔊' : '🔇';
+        if (!geluidAan) { opruimen(); blobEl.classList.remove('praat'); if (auto) ga(i); }
       }
     });
 

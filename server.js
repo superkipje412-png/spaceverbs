@@ -214,6 +214,7 @@ const verwijderLeerkracht = id => db.batch([
   ...groepSql('SELECT l.id FROM leerlingen l JOIN groepen g ON g.id = l.groep_id WHERE g.leerkracht_id = ?').map(q => [q, id]),
   ['DELETE FROM groepen WHERE leerkracht_id = ?', id],
   ['DELETE FROM uitnodigingen WHERE gemaakt_door = ?', id],
+  ['DELETE FROM opnames WHERE leerkracht_id = ?', id],
   ["DELETE FROM sessies WHERE soort = 'leerkracht' AND gebruiker_id = ?", id],
   ['DELETE FROM leerkrachten WHERE id = ?', id]
 ]);
@@ -465,6 +466,20 @@ route('POST', '/api/winkel/koop', 'leerling', async ({ l, body }) => {
   return { ok: true, munten: l.munten - kaart.prijs, vol: kaart.gekocht.length + 1 === kaart.sterren.length, naam: kaart.naam };
 });
 
+route('POST', '/api/winkel/koop-alles', 'leerling', async ({ l, body }) => {
+  const kaart = (await winkelKaarten(l)).find(k => k.id === body.beeld);
+  if (!kaart || !kaart.open) throw new Fout(400, 'Deze spaarkaart is nog op slot.');
+  const nog = kaart.sterren.map((_, nr) => nr).filter(nr => !kaart.gekocht.includes(nr));
+  if (!nog.length) throw new Fout(400, 'Dit sterrenbeeld is al vol!');
+  const kosten = nog.length * kaart.prijs;
+  if (l.munten < kosten) throw new Fout(400, `Je hebt ${kosten} munten nodig. Nog even sparen!`);
+  await db.batch([
+    ['UPDATE leerlingen SET munten = munten - ? WHERE id = ?', kosten, l.id],
+    ...nog.map(nr => ['INSERT INTO sterren (leerling_id, beeld, nr) VALUES (?, ?, ?)', l.id, kaart.id, nr])
+  ]);
+  return { ok: true, munten: l.munten - kosten, vol: true, naam: kaart.naam, aantal: nog.length, kosten };
+});
+
 route('GET', '/api/dierentuin', 'leerling', async ({ l }) => {
   const groep = await db.get('SELECT * FROM groepen WHERE id = ?', l.groep_id);
   const dt = dierentuin(groep);
@@ -664,6 +679,50 @@ route('DELETE', '/api/lk/collegas/:id', 'leerkracht', async ({ lk, params }) => 
   return { ok: true };
 });
 
+// --- stem van de leerkracht voor de uitlegfilms ---
+const geldigeSleutel = s => /^(p[0-8]-\d{1,2}(-hint)?|beurt|goed|fout|opnieuw)$/.test(s);
+route('GET', '/api/lk/opnames', 'leerkracht', async ({ lk }) => ({
+  opnames: (await db.all('SELECT sleutel, gemaakt FROM opnames WHERE leerkracht_id = ?', lk.id))
+}));
+route('PUT', '/api/lk/opnames/:sleutel', 'leerkracht', async ({ lk, params, body }) => {
+  if (!geldigeSleutel(params.sleutel)) throw new Fout(400, 'Onbekende zin');
+  const mime = String(body.mime || '');
+  const data = String(body.data || '');
+  if (!/^audio\/[\w.+-]+(;.*)?$/.test(mime) || !/^[A-Za-z0-9+/=]+$/.test(data)) throw new Fout(400, 'Dit is geen geluidsopname.');
+  if (data.length > 3_000_000) throw new Fout(413, 'De opname is te lang. Houd het korter dan een minuut.');
+  await db.run(`INSERT INTO opnames (leerkracht_id, sleutel, mime, data) VALUES (?, ?, ?, ?)
+    ON CONFLICT(leerkracht_id, sleutel) DO UPDATE SET mime = excluded.mime, data = excluded.data, gemaakt = CURRENT_TIMESTAMP`,
+  lk.id, params.sleutel, mime.slice(0, 80), data);
+  return { ok: true };
+});
+route('DELETE', '/api/lk/opnames/:sleutel', 'leerkracht', async ({ lk, params }) => {
+  await db.run('DELETE FROM opnames WHERE leerkracht_id = ? AND sleutel = ?', lk.id, params.sleutel);
+  return { ok: true };
+});
+route('GET', '/api/lk/opnames/:sleutel', 'leerkracht', async ({ lk, params }) => {
+  const o = await db.get('SELECT mime, data FROM opnames WHERE leerkracht_id = ? AND sleutel = ?', lk.id, params.sleutel);
+  if (!o) throw new Fout(404, 'Nog niet opgenomen');
+  return { bytes: Buffer.from(o.data, 'base64'), type: o.mime };
+});
+// Leerlingen horen de stem van hun eigen leerkracht. Heeft die een zin niet ingesproken, dan die van de beheerder.
+async function stemVan(l) {
+  const eigen = (await db.get('SELECT leerkracht_id AS id FROM groepen WHERE id = ?', l.groep_id))?.id;
+  const beheerders = (await db.all('SELECT id FROM leerkrachten WHERE beheerder = 1 ORDER BY id')).map(r => r.id);
+  return [eigen, ...beheerders.filter(id => id !== eigen)].filter(Boolean);
+}
+route('GET', '/api/stem', 'leerling', async ({ l }) => {
+  const volgorde = await stemVan(l);
+  const rijen = volgorde.length ? await db.all(`SELECT DISTINCT sleutel FROM opnames WHERE leerkracht_id IN (${volgorde.map(() => '?').join(',')})`, ...volgorde) : [];
+  return { sleutels: rijen.map(r => r.sleutel) };
+});
+route('GET', '/api/stem/:sleutel', 'leerling', async ({ l, params }) => {
+  for (const id of await stemVan(l)) {
+    const o = await db.get('SELECT mime, data FROM opnames WHERE leerkracht_id = ? AND sleutel = ?', id, params.sleutel);
+    if (o) return { bytes: Buffer.from(o.data, 'base64'), type: o.mime };
+  }
+  throw new Fout(404, 'Niet ingesproken');
+});
+
 route('GET', '/api/lk/netwerk', 'leerkracht', async () => ({ links: netwerkLinks() }));
 
 route('GET', '/api/lk/leerdoelen', 'leerkracht', async () => ({
@@ -684,7 +743,7 @@ function statisch(req, res, pad) {
 function leesBody(req) {
   return new Promise((resolve, reject) => {
     let data = '';
-    req.on('data', d => { data += d; if (data.length > 1e5) { reject(new Fout(413, 'Te groot')); req.destroy(); } });
+    req.on('data', d => { data += d; if (data.length > 4e6) { reject(new Fout(413, 'Te groot')); req.destroy(); } });
     req.on('end', () => { try { resolve(data ? JSON.parse(data) : {}); } catch { reject(new Fout(400, 'Ongeldige gegevens')); } });
   });
 }
@@ -710,7 +769,12 @@ const server = http.createServer(async (req, res) => {
       else ctx.lk = await db.get('SELECT * FROM leerkrachten WHERE id = ?', s.gebruiker_id);
       if (!ctx.l && !ctx.lk) throw new Fout(401, 'Log eerst in.');
     }
-    stuur(200, await gevonden.r.fn(ctx));
+    const uit = await gevonden.r.fn(ctx);
+    if (uit && uit.bytes) { // geluid e.d. als echte bytes terugsturen
+      res.writeHead(200, { 'Content-Type': uit.type, 'Cache-Control': 'private, max-age=300' });
+      return res.end(uit.bytes);
+    }
+    stuur(200, uit);
   } catch (e) {
     if (!e.status) console.error(e);
     stuur(e.status || 500, { fout: e.status ? e.message : 'Er ging iets mis op de server.' });

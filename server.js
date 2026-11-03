@@ -480,15 +480,22 @@ route('POST', '/api/winkel/koop-alles', 'leerling', async ({ l, body }) => {
   return { ok: true, munten: l.munten - kosten, vol: true, naam: kaart.naam, aantal: nog.length, kosten };
 });
 
+// Alles voor de live dierentuin: balk, dieren en wie er nu aan het oefenen is.
+// "Nu aan het oefenen" = de afgelopen 2 minuten nog een vraag beantwoord.
+const ACTIEF_MS = 2 * 60_000;
+async function dierentuinLive(groep) {
+  const dt = dierentuin(groep);
+  const klas = await db.all('SELECT id, naam, blob, laatst_actief FROM leerlingen WHERE groep_id = ? ORDER BY naam', groep.id);
+  const grens = new Date(Date.now() - ACTIEF_MS).toISOString();
+  return {
+    groep: groep.naam, ...dt,
+    dieren: SPEL.DIEREN.map((d, i) => (i < dt.ontgrendeld ? { ...d, open: true } : { id: d.id, soort: d.soort, open: false })),
+    klas: klas.map(k => ({ id: k.id, naam: k.naam.split(' ')[0], blob: blobVan(k), actief: !!k.laatst_actief && k.laatst_actief > grens }))
+  };
+}
 route('GET', '/api/dierentuin', 'leerling', async ({ l }) => {
   const groep = await db.get('SELECT * FROM groepen WHERE id = ?', l.groep_id);
-  const dt = dierentuin(groep);
-  const klas = await db.all('SELECT naam, oefen_sec, blob FROM leerlingen WHERE groep_id = ? ORDER BY naam', l.groep_id);
-  return {
-    groep: groep.naam, ...dt, mijn_min: Math.round(l.oefen_sec / 60),
-    dieren: SPEL.DIEREN.map((d, i) => (i < dt.ontgrendeld ? { ...d, open: true } : { id: d.id, soort: d.soort, open: false })),
-    klas: klas.map(k => ({ naam: k.naam.split(' ')[0], blob: blobVan(k) }))
-  };
+  return { ...(await dierentuinLive(groep)), mijn_min: Math.round(l.oefen_sec / 60) };
 });
 
 // --- leerkracht ---
@@ -522,6 +529,8 @@ route('PATCH', '/api/lk/groepen/:id', 'leerkracht', async ({ lk, body, params })
   await db.run('UPDATE groepen SET naam = ?, minuten_per_dier = ? WHERE id = ?', naam, min, g.id);
   return { ok: true };
 });
+route('GET', '/api/lk/groepen/:id/dierentuin', 'leerkracht', async ({ lk, params }) => dierentuinLive(await mijnGroep(lk, params.id)));
+
 route('POST', '/api/lk/groepen/:id/les', 'leerkracht', async ({ lk, body, params }) => {
   const g = await mijnGroep(lk, params.id);
   const min = Math.round(Number(body.minuten) || 0);
@@ -631,6 +640,14 @@ route('POST', '/api/lk/leerlingen/:id/nieuw-wachtwoord', 'leerkracht', async ({ 
   await db.run('UPDATE leerlingen SET wachtwoord = ? WHERE id = ?', wachtwoord, l.id);
   await db.run("DELETE FROM sessies WHERE soort = 'leerling' AND gebruiker_id = ?", l.id);
   return { wachtwoord };
+});
+route('POST', '/api/lk/leerlingen/verwijderen', 'leerkracht', async ({ lk, body }) => {
+  const ids = (Array.isArray(body.ids) ? body.ids : []).map(Number).filter(Number.isInteger).slice(0, 200);
+  if (!ids.length) throw new Fout(400, 'Kies eerst welke leerlingen je wilt verwijderen.');
+  const leerlingen = [];
+  for (const id of ids) leerlingen.push(await mijnLeerling(lk, id)); // controleert of het jouw leerlingen zijn
+  for (const l of leerlingen) await verwijderLeerling(l.id);
+  return { ok: true, aantal: leerlingen.length };
 });
 route('DELETE', '/api/lk/leerlingen/:id', 'leerkracht', async ({ lk, params }) => {
   const l = await mijnLeerling(lk, params.id);

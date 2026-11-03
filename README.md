@@ -26,8 +26,9 @@ Welk leerdoel bij welke planeet hoort, staat in [LEERDOELEN.md](LEERDOELEN.md).
 - De beheerder ziet onder **Collega's** alle leerkrachten. Daar kan de beheerder codes maken en intrekken, collega's verwijderen en ook andere collega's beheerder maken.
 - **Oefenles** per groep: start een oefenles van 30, 45, 60 of 90 minuten (verlengen kan). Alleen tijdens de oefenles groeit de aliendierentuin. Na de ingestelde tijd stopt de les vanzelf.
 - Groepen maken, hernoemen en verwijderen.
-- Leerlingen toevoegen (meerdere tegelijk: één naam per regel), verwijderen, een nieuw wachtwoord geven, of naar een andere groep, planeet of herhalingsster zetten.
-- **Inlogkaartjes** om te printen en uit te knippen.
+- Leerlingen toevoegen (meerdere tegelijk: één naam per regel), verwijderen (ook meerdere tegelijk via de vinkjes), een nieuw wachtwoord geven, of naar een andere groep, planeet of herhalingsster zetten.
+- **Inlogkaartjes** om te printen en uit te knippen, met het volledige websiteadres erop (2 per rij op A4).
+- **📺 Dierentuin op het digibord**: een groot, live scherm van de klassendierentuin. De minutenbalk loopt mee, de blob van elk kind dat aan het oefenen is verschijnt in beeld, en bij een nieuw dier volgt een feestje. De dierentuin van de leerlingen en het groepsoverzicht verversen ook vanzelf.
 - Per groep een overzicht van planeet, voortgang, percentage goed, meest gemaakte soort fout, oefentijd en laatst actief. Daarnaast de foutsoorten van de hele groep en de moeilijkste vragen.
 - Per leerling: hoe vaak de uitlegfilm per planeet bekeken is (🎬), de uitslagen van de dagstart-herhalingen, voortgang per leerdoel, soorten fouten, toetsuitslagen en de laatste 40 fouten (wat de leerling schreef en wat het had moeten zijn).
 - **🎙️ Stem inspreken**: spreek per uitlegfilm de zinnen van de blob in, luister ze terug en neem opnieuw op als je wilt. Leerlingen horen de stem van hun eigen leerkracht; heeft die een zin niet ingesproken, dan die van de beheerder. Opnemen werkt in Chrome, Edge of Safari op de computer waar SpaceVerbs draait (`http://localhost:3000`) of online via https.

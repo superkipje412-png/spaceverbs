@@ -74,6 +74,7 @@ async function toonNieuwDier(dier) {
 let stopFilm = () => {};
 async function route() {
   stopFilm(); stopFilm = () => {}; // een uitlegfilm stopt met praten als je weggaat
+  stopLive(); // de live dierentuin stopt met verversen
   const pad = location.hash.slice(1) || '/';
   const delen = pad.split('/').filter(Boolean);
   document.body.classList.toggle('lk', IK.rol === 'leerkracht');
@@ -99,6 +100,7 @@ async function route() {
     if (delen[0] === 'leerling') return lkLeerling(Number(delen[1]));
     if (delen[0] === 'leerdoelen') return lkLeerdoelen();
     if (delen[0] === 'collegas') return lkCollegas();
+    if (delen[0] === 'bord') return lkBord(Number(delen[1]));
     if (delen[0] === 'stem') return lkStem(Number(delen[1] ?? -1));
     return lkGroepen();
   } catch (e) {
@@ -713,31 +715,118 @@ async function schermWinkel() {
   });
 }
 
+// ---------- live dierentuin (leerling, digibord en groepsoverzicht) ----------
+// De pagina vraagt elke paar seconden de stand op en werkt alleen bij wat veranderd is,
+// zodat de balk soepel doorloopt en blobs van kinderen die aan het oefenen zijn erbij komen.
+let stopLive = () => {};
+const DT_TEKST = {
+  les: d => d.les_actief ? '🟢 <b>De oefenles is bezig!</b> Elke minuut die jullie nu oefenen, helpt de klas aan een nieuw dier.'
+    : '⏸️ Er is nu geen oefenles. Oefenen kan altijd, maar de dierentuin groeit alleen tijdens de oefenles in de klas.',
+  aantal: d => `${d.ontgrendeld} van ${d.totaal} dieren`,
+  'aantal-kort': d => `${d.ontgrendeld} / ${d.totaal}`,
+  nog: d => d.ontgrendeld >= d.totaal ? 'De dierentuin is vol! 🎉' : `Nog ${d.min_tot_volgende} ${d.min_tot_volgende === 1 ? 'minuut' : 'minuten'} samen oefenen tot het volgende dier`,
+  'nog-kort': d => d.ontgrendeld >= d.totaal ? 'de dierentuin is vol!' : `nog ${d.min_tot_volgende} min tot het volgende dier`,
+  samen: d => `${Math.round(d.sec / 60)} min`
+};
+const dierHTML = (x, nieuw) => `<div class="dier ${x.open ? 'open' : ''} ${nieuw ? 'nieuw' : ''}">${x.open ? `<div class="zweef" style="animation-delay:${(x.id % 5) * .4}s">${alienSVG(x, 110)}</div>` : alienSVG(x, 110)}
+  <div class="naam">${x.open ? esc(x.naam) : '???'}</div></div>`;
+const teamBlob = (k, extra = '') => `<div class="team-blob ${k.actief ? 'actief' : ''} ${extra}" data-id="${k.id}">${blobSVG(k.blob, 64)}<span>${esc(k.naam)}</span></div>`;
+
+function dierentuinHTML(d, { bord = false, mijnMin = null } = {}) {
+  const actief = d.klas.filter(k => k.actief);
+  return `<div class="paneel ${bord ? 'bord-kop' : ''}">
+      <h1>👾 De Aliendierentuin van ${esc(d.groep)}</h1>
+      ${bord ? '' : `<p class="zacht">Iedereen in de klas helpt mee! Elke ${d.per_dier_min} minuten dat jullie samen oefenen tijdens de <b>oefenles in de klas</b>, komt er een nieuw aliendier bij.</p>`}
+      <div class="les-status ${d.les_actief ? 'aan' : ''}" data-dt="les">${DT_TEKST.les(d)}</div>
+      <div class="rij tussen"><b data-dt="aantal">${DT_TEKST.aantal(d)}</b><span class="zacht" data-dt="nog">${DT_TEKST.nog(d)}</span></div>
+      <div class="balk grote-balk" style="margin-top:8px"><div data-dt="balk" style="width:${Math.round(d.naar_volgende * 100)}%"></div></div>
+      ${mijnMin === null ? '' : `<p class="zacht" style="margin-bottom:0">Jij hebt al <b style="color:var(--geel)">${mijnMin} minuten</b> geoefend. Super!</p>`}
+    </div>
+    <div class="paneel" style="margin-top:18px">
+      <h2>🚀 Nu aan het oefenen <span class="pill-donker" data-dt="n-actief">${actief.length}</span></h2>
+      <div class="team-actief" data-dt="actief">${actief.map(k => teamBlob(k)).join('')}</div>
+      <p class="zacht" data-dt="niemand" ${actief.length ? 'hidden' : ''}>Nog niemand. Zodra iemand een vraag beantwoordt, verschijnt zijn of haar blob hier!</p>
+      <details class="team-alle" ${bord ? '' : 'open'}><summary>Het hele team (${d.klas.length})</summary>
+        <div class="klasblobs" data-dt="team">${d.klas.map(k => teamBlob(k)).join('')}</div></details>
+    </div>
+    <div class="dieren" data-dt="dieren" style="margin-top:18px">${d.dieren.map(x => dierHTML(x)).join('')}</div>`;
+}
+
+function dierFeest(dier) {
+  confetti();
+  const el = document.createElement('div');
+  el.className = 'dier-feest';
+  el.innerHTML = `<div class="paneel"><h2>Nieuw aliendier! 🎉</h2><div class="zweef">${alienSVG({ ...dier, open: true }, 170)}</div><h3>${esc(dier.naam)}</h3></div>`;
+  document.body.appendChild(el);
+  setTimeout(() => el.classList.add('weg'), 5500);
+  setTimeout(() => el.remove(), 6200);
+}
+
+// Werkt de elementen met data-dt bij met de nieuwe stand d (vorige = de stand van de vorige keer)
+function dierentuinBijwerken(root, d, vorige) {
+  const $ = k => root.querySelector(`[data-dt="${k}"]`);
+  for (const k of Object.keys(DT_TEKST)) if ($(k)) $(k).innerHTML = DT_TEKST[k](d);
+  $('les')?.classList.toggle('aan', d.les_actief);
+  if ($('balk')) $('balk').style.width = Math.round(d.naar_volgende * 100) + '%';
+  // blobs die nu aan het oefenen zijn: nieuwe komen erbij met een sprongetje, wie stopt verdwijnt
+  const actief = d.klas.filter(k => k.actief);
+  const vak = $('actief');
+  if (vak) {
+    const nu = new Set(actief.map(k => String(k.id)));
+    vak.querySelectorAll('.team-blob').forEach(b => { if (!nu.has(b.dataset.id) && !b.classList.contains('gaat')) { b.classList.add('gaat'); setTimeout(() => b.remove(), 600); } });
+    for (const k of actief) if (!vak.querySelector(`[data-id="${k.id}"]:not(.gaat)`)) vak.insertAdjacentHTML('beforeend', teamBlob(k, 'verschijn'));
+    if ($('niemand')) $('niemand').hidden = actief.length > 0;
+    if ($('n-actief')) $('n-actief').textContent = actief.length;
+  }
+  if ($('team')) $('team').innerHTML = d.klas.map(k => teamBlob(k)).join('');
+  // een nieuw dier: opnieuw tekenen en feestje
+  if (vorige && d.ontgrendeld > vorige.ontgrendeld) {
+    if ($('dieren')) $('dieren').innerHTML = d.dieren.map((x, i) => dierHTML(x, i >= vorige.ontgrendeld && i < d.ontgrendeld)).join('');
+    dierFeest(d.dieren[d.ontgrendeld - 1]);
+  }
+}
+
+function startLive(root, url, eerste) {
+  stopLive();
+  let vorige = eerste, bezig = false;
+  const t = setInterval(async () => {
+    if (bezig || document.hidden) return;
+    bezig = true;
+    try {
+      const d = await api('GET', url);
+      if (!document.body.contains(root)) return stopLive();
+      dierentuinBijwerken(root, d, vorige);
+      vorige = d;
+    } catch { /* volgende keer opnieuw */ } finally { bezig = false; }
+  }, 4000);
+  stopLive = () => { clearInterval(t); stopLive = () => {}; };
+}
+
 async function schermDierentuin() {
   const st = await api('GET', '/api/status');
   const d = await api('GET', '/api/dierentuin');
   app.innerHTML = kopLeerling(st) + `<div class="wrap">
     <a href="#/" class="knop klein grijs">← Terug naar de kaart</a>
-    <div class="paneel" style="margin-top:16px">
-      <h1>👾 De Aliendierentuin van ${esc(d.groep)}</h1>
-      <p class="zacht">Iedereen in de klas helpt mee! Elke ${d.per_dier_min} minuten dat jullie samen oefenen tijdens de <b>oefenles in de klas</b>, komt er een nieuw aliendier bij.</p>
-      <div class="les-status ${d.les_actief ? 'aan' : ''}">${d.les_actief
-        ? '🟢 <b>De oefenles is bezig!</b> Elke minuut die je nu oefent, helpt de klas aan een nieuw dier.'
-        : '⏸️ Er is nu geen oefenles. Je kunt gewoon oefenen en munten verdienen, maar de dierentuin groeit alleen als de juf of meester de oefenles aanzet.'}</div>
-      <div class="rij tussen"><b>${d.ontgrendeld} van ${d.totaal} dieren</b>
-        <span class="zacht">${d.ontgrendeld >= d.totaal ? 'De dierentuin is vol! 🎉' : `Nog ${d.min_tot_volgende} minuten samen oefenen tot het volgende dier`}</span></div>
-      <div class="balk grote-balk" style="margin-top:8px"><div style="width:${Math.round(d.naar_volgende * 100)}%"></div></div>
-      <p class="zacht" style="margin-bottom:0">Jij hebt al <b style="color:var(--geel)">${d.mijn_min} minuten</b> geoefend. Super!</p>
-    </div>
-    <div class="dieren" style="margin-top:18px">${d.dieren.map(x => `
-      <div class="dier ${x.open ? 'open' : ''}">${x.open ? `<div class="zweef" style="animation-delay:${(x.id % 5) * .4}s">${alienSVG(x, 110)}</div>` : alienSVG(x, 110)}
-      <div class="naam">${x.open ? esc(x.naam) : '???'}</div></div>`).join('')}</div>
-    <div class="paneel" style="margin-top:18px">
-      <h2>Het team</h2>
-      <div class="klasblobs">${d.klas.map(k => `<div>${blobSVG(k.blob, 54)}<br>${esc(k.naam)}</div>`).join('')}</div>
-    </div>
+    <div id="dt" style="margin-top:16px">${dierentuinHTML(d, { mijnMin: d.mijn_min })}</div>
   </div>`;
   koppelKop();
+  startLive(app.querySelector('#dt'), '/api/dierentuin', d);
+}
+
+// Dierentuin op het digibord (voor de leerkracht), groot en live
+async function lkBord(id) {
+  document.body.classList.remove('lk');
+  const d = await api('GET', `/api/lk/groepen/${id}/dierentuin`);
+  app.innerHTML = `<div class="wrap bord">
+    <div class="rij tussen bord-balk">
+      <a href="#/groep/${id}" class="knop klein grijs">← Terug</a>
+      <span class="logo">${logo()}</span>
+      <button class="knop klein blauw" id="volScherm">⛶ Volledig scherm</button>
+    </div>
+    <div id="dt">${dierentuinHTML(d, { bord: true })}</div>
+  </div>`;
+  app.querySelector('#volScherm').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+  startLive(app.querySelector('#dt'), `/api/lk/groepen/${id}/dierentuin`, d);
 }
 
 // ================= leerkracht =================
@@ -819,6 +908,7 @@ async function lkGroep(id, melding = '') {
     <div class="rij tussen" style="margin:12px 0">
       <div><a href="#/" class="zacht">← Alle groepen</a><h1>${esc(g.naam)}</h1></div>
       <div class="rij niet-printen">
+        <a class="knop klein blauw" href="#/bord/${g.id}">📺 Dierentuin op het digibord</a>
         <a class="knop klein" href="#/kaartjes/${g.id}">🖨️ Inlogkaartjes</a>
       </div>
     </div>
@@ -840,16 +930,18 @@ async function lkGroep(id, melding = '') {
     </div>
     <div class="drie" style="margin-bottom:18px">
       <div class="stat"><span class="zacht">Leerlingen</span><b>${d.leerlingen.length}</b></div>
-      <div class="stat"><span class="zacht">Aliendierentuin</span><b>${d.dierentuin.ontgrendeld} / ${d.dierentuin.totaal}</b>
-        <div class="balk"><div style="width:${d.dierentuin.naar_volgende * 100}%"></div></div><small class="zacht">nog ${d.dierentuin.min_tot_volgende} min tot het volgende dier</small></div>
-      <div class="stat"><span class="zacht">Samen geoefend in oefenlessen</span><b>${Math.round(d.dierentuin.sec / 60)} min</b></div>
+      <div class="stat"><span class="zacht">Aliendierentuin <small>(live)</small></span><b data-dt="aantal-kort">${d.dierentuin.ontgrendeld} / ${d.dierentuin.totaal}</b>
+        <div class="balk"><div data-dt="balk" style="width:${d.dierentuin.naar_volgende * 100}%"></div></div><small class="zacht" data-dt="nog-kort">nog ${d.dierentuin.min_tot_volgende} min tot het volgende dier</small></div>
+      <div class="stat"><span class="zacht">Samen geoefend in oefenlessen</span><b data-dt="samen">${Math.round(d.dierentuin.sec / 60)} min</b></div>
     </div>
 
     <div class="kaart">
-      <h2>Leerlingen</h2>
+      <div class="rij tussen"><h2>Leerlingen</h2>
+        ${d.leerlingen.length ? '<button class="knop klein rood" id="wegKeuze" disabled>🗑️ Verwijder geselecteerde</button>' : ''}</div>
       ${d.leerlingen.length ? `<div class="tabel-wrap"><table>
-        <thead><tr><th>Naam</th><th>Inloggen</th><th>Planeet</th><th>Voortgang</th><th>% goed</th><th>Meeste fouten</th><th>Tijd</th><th>Actief</th><th></th></tr></thead>
+        <thead><tr><th class="niet-printen"><input type="checkbox" id="allesKiezen" aria-label="Alle leerlingen selecteren"></th><th>Naam</th><th>Inloggen</th><th>Planeet</th><th>Voortgang</th><th>% goed</th><th>Meeste fouten</th><th>Tijd</th><th>Actief</th><th></th></tr></thead>
         <tbody>${d.leerlingen.map(l => `<tr>
+          <td class="niet-printen"><input type="checkbox" class="kies" value="${l.id}" data-naam="${esc(l.naam)}" aria-label="${esc(l.naam)} selecteren"></td>
           <td><a href="#/leerling/${l.id}" style="display:flex;align-items:center;gap:6px;color:inherit;font-weight:600">${blobSVG(l.blob, 32)} ${esc(l.naam)}</a></td>
           <td><span class="code">${esc(l.gebruikersnaam)}</span> <span class="code">${esc(l.wachtwoord)}</span></td>
           <td>${planeetLabel(l.planeet, l.herhaling)}</td>
@@ -861,7 +953,7 @@ async function lkGroep(id, melding = '') {
           <td><div class="acties">
             <a class="knop klein" href="#/leerling/${l.id}">Bekijk</a>
             <button class="knop klein grijs" data-ww="${l.id}" title="Nieuw wachtwoord">🔑</button>
-            <button class="knop klein rood" data-weg="${l.id}" data-naam="${esc(l.naam)}" title="Verwijderen">🗑️</button>
+            <button class="knop klein rood" data-weg="${l.id}" data-naam="${esc(l.naam)}" title="Leerling verwijderen">🗑️ Verwijderen</button>
           </div></td>
         </tr>`).join('')}</tbody></table></div>` : '<p class="leeg">Nog geen leerlingen. Voeg ze hieronder toe!</p>'}
     </div>
@@ -890,6 +982,7 @@ async function lkGroep(id, melding = '') {
     </div>
   </div>`;
   koppelLk();
+  startLive(app, `/api/lk/groepen/${id}/dierentuin`, null); // dierentuin-balk live bijwerken
   app.querySelectorAll('[data-les]').forEach(b => b.onclick = async () => {
     let min = Number(b.dataset.les);
     if (min && d.dierentuin.les_actief) min += Math.max(0, Math.round((new Date(d.dierentuin.les_tot) - Date.now()) / 60000)); // verlengen
@@ -923,6 +1016,25 @@ async function lkGroep(id, melding = '') {
     await api('DELETE', '/api/lk/leerlingen/' + b.dataset.weg);
     lkGroep(id, `<div class="melding">🗑️ ${esc(b.dataset.naam)} is verwijderd.</div>`);
   });
+  // meerdere leerlingen tegelijk verwijderen
+  const keuzes = [...app.querySelectorAll('.kies')];
+  const wegKeuze = app.querySelector('#wegKeuze');
+  const telKeuze = () => {
+    const n = keuzes.filter(k => k.checked).length;
+    if (wegKeuze) { wegKeuze.disabled = !n; wegKeuze.textContent = n ? `🗑️ Verwijder ${n} geselecteerde` : '🗑️ Verwijder geselecteerde'; }
+  };
+  keuzes.forEach(k => k.onchange = telKeuze);
+  const alles = app.querySelector('#allesKiezen');
+  if (alles) alles.onchange = () => { keuzes.forEach(k => { k.checked = alles.checked; }); telKeuze(); };
+  if (wegKeuze) wegKeuze.onclick = async () => {
+    const gekozen = keuzes.filter(k => k.checked);
+    const namen = gekozen.map(k => esc(k.dataset.naam));
+    if (!await vraagModal(`<h2>${gekozen.length} leerling${gekozen.length === 1 ? '' : 'en'} verwijderen?</h2>
+      <p>${namen.slice(0, 8).join(', ')}${namen.length > 8 ? ` en nog ${namen.length - 8}` : ''}</p>
+      <p>Deze leerlingen en al hun voortgang worden verwijderd. Dit kan niet ongedaan worden gemaakt. De minuten in de dierentuin blijven bewaard.</p>`, 'Verwijderen', 'Annuleren')) return;
+    const r = await api('POST', '/api/lk/leerlingen/verwijderen', { ids: gekozen.map(k => Number(k.value)) });
+    lkGroep(id, `<div class="melding">🗑️ ${r.aantal} leerling${r.aantal === 1 ? '' : 'en'} verwijderd.</div>`);
+  };
 }
 
 async function lkKaartjes(id) {
@@ -934,9 +1046,9 @@ async function lkKaartjes(id) {
     </div>
     <p class="zacht niet-printen">Knip de kaartjes uit en geef elke leerling zijn of haar eigen kaartje. Inloggen kan op: <b>${esc(link)}</b></p>
     <div class="kaartjes">${d.leerlingen.map(l => `<div class="kaartje">
-      ${blobSVG(l.blob || { kleur: '#a855f7', ogen: 2 }, 64)}
-      <div><div class="k-logo">${logo()}</div><b>${esc(l.naam)}</b>
-      <dl><dt>Website:</dt><dd>${esc(link.replace(/^https?:\/\//, ''))}</dd><dt>Naam:</dt><dd>${esc(l.gebruikersnaam)}</dd><dt>Wachtwoord:</dt><dd>${esc(l.wachtwoord)}</dd></dl></div>
+      <div class="k-kop">${blobSVG(l.blob || { kleur: '#a855f7', ogen: 2 }, 56)}<div><div class="k-logo">${logo()}</div><b class="k-naam">${esc(l.naam)}</b></div></div>
+      <div class="k-site"><span>Ga naar de website:</span><b>${esc(link)}</b></div>
+      <dl><dt>Gebruikersnaam:</dt><dd>${esc(l.gebruikersnaam)}</dd><dt>Wachtwoord:</dt><dd>${esc(l.wachtwoord)}</dd></dl>
     </div>`).join('') || '<p class="leeg">Nog geen leerlingen in deze groep.</p>'}</div>
   </div>`;
   koppelLk();

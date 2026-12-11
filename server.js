@@ -179,8 +179,14 @@ function magMissie(l, m) {
 async function blobtopiaStatus(l) {
   const t = thuisVan(l);
   const rijen = await db.all('SELECT planeet, COUNT(*) AS n FROM voortgang WHERE leerling_id = ? AND planeet >= ? AND goed > 0 GROUP BY planeet', l.id, MISSIE_BASIS);
+  // gekochte sterren uit de winkel: die staan aan de hemel achter Blobtopia
+  const gekocht = await db.all('SELECT beeld, nr FROM sterren WHERE leerling_id = ?', l.id);
   return {
     naam: BT.NAAM, thuis: t, missie: l.missie, klaar: l.missie >= BT.MISSIES.length,
+    sterrenbeelden: SPEL.STERRENBEELDEN.map(b => {
+      const nrs = gekocht.filter(g => g.beeld === b.id).map(g => g.nr);
+      return { id: b.id, naam: b.naam, sterren: b.sterren, lijnen: b.lijnen, gekocht: nrs, vol: nrs.length === b.sterren.length };
+    }).filter(b => b.gekocht.length),
     missies: BT.MISSIES.map((m, i) => {
       const gedaan = rijen.find(r => r.planeet === MISSIE_BASIS + i)?.n || 0;
       return { ...m, nr: i, gedaan, totaal: PER_MISSIE[i].length,
@@ -453,6 +459,15 @@ route('POST', '/api/thuis/huisdier', 'leerling', async ({ l, body }) => {
   const naam = String(body.naam || '').trim().slice(0, 16);
   if (!soort || !naam) throw new Fout(400, 'Kies een huisdier en geef het een naam.');
   t.huisdier = { soort: soort.soort, kleur, kleur2, patroon, naam };
+  await bewaarThuis(l, t);
+  return { ok: true };
+});
+// Waar de blob op de planeet staat (hoek in graden, 0 = bovenop)
+route('POST', '/api/thuis/plek', 'leerling', async ({ l, body }) => {
+  const t = thuisVan(l);
+  const hoek = Math.round(Number(body.hoek));
+  if (!Number.isFinite(hoek)) throw new Fout(400, 'Ongeldige plek');
+  t.hoek = ((hoek % 360) + 360) % 360;
   await bewaarThuis(l, t);
   return { ok: true };
 });

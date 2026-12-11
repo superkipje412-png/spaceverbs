@@ -265,69 +265,168 @@ function petSVG({ soort = 'kat', kleur = '#f97316', kleur2 = '#fde68a', patroon 
   </svg>`;
 }
 
-// De eigen planeet, rond en zwevend in de ruimte. Alles wat het kind verdiend heeft, staat rondom op de planeet.
-// Elk voorwerp heeft een vaste hoek (0 = bovenop, met de klok mee). viewBox 0 0 640 640.
+// ---------- de voorwerpen van Blobtopia, zelf getekend ----------
+// Elk voorwerp staat met de onderkant op (0, 0) en is ongeveer 80 breed en tot 90 hoog (y negatief = omhoog).
+function voorwerpTekening(id, opties = {}) {
+  const g = nid();
+  const schaduw = '';
+  switch (id) {
+    case 'huis': return `<g transform="translate(-42 -96) scale(.56)">${huisSVG(opties.huis, 152)}</g>`;
+    case 'huisdier': return `<g transform="translate(-34 -68)">${petSVG(opties.huisdier || { soort: 'kat', kleur: '#f97316', kleur2: '#fde68a', patroon: 'stippen' }, 68)}</g>`;
+    case 'tuin': return `${schaduw}<path d="M-40 0 q40 -16 80 0z" fill="#16a34a"/>
+      ${[[-24, -40, '#f472b6'], [0, -52, '#facc15'], [22, -38, '#a855f7'], [-8, -30, '#f97316']].map(([x, y, k]) => `<path d="M${x} -4 Q${x + 3} ${y / 2} ${x} ${y}" stroke="#15803d" stroke-width="3" fill="none"/>
+        <ellipse cx="${x - 6}" cy="${y / 2}" rx="6" ry="3" fill="#22c55e" transform="rotate(-30 ${x - 6} ${y / 2})"/>
+        ${[0, 72, 144, 216, 288].map(r => `<ellipse cx="${x}" cy="${y - 7}" rx="5" ry="8" fill="${k}" transform="rotate(${r} ${x} ${y})"/>`).join('')}<circle cx="${x}" cy="${y}" r="4.5" fill="#fef08a"/>`).join('')}`;
+    case 'school': return `<rect x="-38" y="-56" width="76" height="56" rx="3" fill="#fde68a"/><rect x="-38" y="-56" width="76" height="56" rx="3" fill="none" stroke="#000" stroke-opacity=".12" stroke-width="2"/>
+      <path d="M-44 -54 L0 -76 L44 -54z" fill="#dc2626"/><rect x="-10" y="-96" width="20" height="24" fill="#fef3c7"/><path d="M-14 -94 L0 -108 L14 -94z" fill="#dc2626"/>
+      <path d="M-5 -78 q5 -14 10 0z" fill="#facc15"/><circle cx="0" cy="-60" r="7" fill="#fff" stroke="#1e293b" stroke-width="1.5"/><path d="M0 -64 v4 h3" stroke="#1e293b" stroke-width="1.5" fill="none"/>
+      ${[-28, 14].map(x => `<rect x="${x}" y="-40" width="14" height="14" rx="2" fill="#bae6fd" stroke="#fff" stroke-width="2"/>`).join('')}
+      <rect x="-8" y="-26" width="16" height="26" rx="2" fill="#2563eb"/><rect x="-42" y="-4" width="84" height="4" fill="#a8a29e"/>`;
+    case 'boom': return `<rect x="-6" y="-40" width="12" height="40" rx="3" fill="#92400e"/><path d="M-6 -20 q-10 -6 -14 -14 M6 -26 q8 -4 12 -12" stroke="#92400e" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <circle cx="0" cy="-66" r="28" fill="#16a34a"/><circle cx="-20" cy="-52" r="18" fill="#22c55e"/><circle cx="20" cy="-54" r="18" fill="#15803d"/><circle cx="-6" cy="-80" r="14" fill="#4ade80" opacity=".8"/>
+      <circle cx="-12" cy="-62" r="4" fill="#ef4444"/><circle cx="14" cy="-70" r="4" fill="#ef4444"/><circle cx="6" cy="-50" r="4" fill="#ef4444"/>`;
+    case 'vijver': return `<ellipse cx="0" cy="-8" rx="42" ry="13" fill="#64748b"/><ellipse cx="0" cy="-9" rx="37" ry="10" fill="#38bdf8"/><ellipse cx="-12" cy="-11" rx="12" ry="2.5" fill="#fff" opacity=".55"/>
+      <path d="M30 -10 v-26 M34 -10 v-20 M38 -10 v-24" stroke="#15803d" stroke-width="2.5"/><ellipse cx="30" cy="-36" rx="2.5" ry="6" fill="#78350f"/><ellipse cx="38" cy="-34" rx="2.5" ry="6" fill="#78350f"/>
+      <ellipse cx="2" cy="-13" rx="11" ry="7" fill="#facc15"/><circle cx="-7" cy="-21" r="6" fill="#facc15"/><path d="M-13 -21 l-6 1 l6 2z" fill="#f97316"/><circle cx="-8" cy="-23" r="1.3" fill="#1e1b4b"/>`;
+    case 'reuzenrad': return `<path d="M-30 0 L0 -50 L30 0" stroke="#64748b" stroke-width="5" fill="none"/><circle cx="0" cy="-50" r="38" fill="none" stroke="#e2e8f0" stroke-width="4"/>
+      ${Array.from({ length: 8 }, (_, i) => { const a = i / 8 * Math.PI * 2, x = Math.cos(a) * 38, y = -50 + Math.sin(a) * 38;
+        return `<path d="M0 -50 L${x} ${y}" stroke="#e2e8f0" stroke-width="2"/><rect x="${x - 6}" y="${y}" width="12" height="10" rx="3" fill="${['#ef4444', '#facc15', '#22c55e', '#3b82f6', '#a855f7', '#ec4899', '#f97316', '#14b8a6'][i]}"/>`; }).join('')}
+      <circle cx="0" cy="-50" r="5" fill="#facc15"/>`;
+    case 'sterrenwacht': return `<rect x="-30" y="-38" width="60" height="38" rx="3" fill="#e2e8f0"/><rect x="-30" y="-38" width="60" height="38" rx="3" fill="none" stroke="#000" stroke-opacity=".1" stroke-width="2"/>
+      <path d="M-34 -38 a34 30 0 0 1 68 0z" fill="#6366f1"/><path d="M-4 -66 h8 v28 h-8z" fill="#312e81"/>
+      <g transform="rotate(-35 0 -50)"><rect x="-6" y="-82" width="12" height="34" rx="4" fill="#94a3b8"/><rect x="-7" y="-84" width="14" height="6" rx="2" fill="#475569"/></g>
+      <rect x="-8" y="-20" width="16" height="20" rx="8" fill="#334155"/><circle cx="-18" cy="-24" r="4" fill="#bae6fd"/><circle cx="18" cy="-24" r="4" fill="#bae6fd"/>`;
+    case 'kasteel': return `<rect x="-32" y="-46" width="64" height="46" fill="#cbd5e1"/>${[-32, -18, -4, 10, 24].map(x => `<rect x="${x}" y="-52" width="8" height="8" fill="#cbd5e1"/>`).join('')}
+      ${[-40, 28].map(x => `<rect x="${x}" y="-70" width="20" height="70" fill="#e2e8f0"/><rect x="${x}" y="-70" width="20" height="70" fill="none" stroke="#000" stroke-opacity=".1" stroke-width="2"/>
+        <path d="M${x - 4} -70 L${x + 10} -94 L${x + 24} -70z" fill="#7c3aed"/><path d="M${x + 10} -94 v-10" stroke="#475569" stroke-width="2"/><path d="M${x + 10} -104 l12 3 l-12 4z" fill="#ef4444"/>
+        <rect x="${x + 6}" y="-56" width="8" height="12" rx="4" fill="#334155"/>`).join('')}
+      <path d="M-11 0 V-20 a11 11 0 0 1 22 0 V0z" fill="#78350f"/><path d="M-11 -12 h22 M-4 -30 v30 M4 -30 v30" stroke="#451a03" stroke-width="1.5" opacity=".6"/>`;
+    case 'toren': return `<path d="M-20 0 L-12 -76 L12 -76 L20 0z" fill="#fff"/>${[-12, -36, -60].map(y => `<path d="M${-20 + (-y / 76) * 8 - 0.5} ${y} L${20 - (-y / 76) * 8 + 0.5} ${y} L${20 - ((-y + 12) / 76) * 8} ${y - 12} L${-20 + ((-y + 12) / 76) * 8} ${y - 12}z" fill="#ef4444"/>`).join('')}
+      <rect x="-16" y="-80" width="32" height="6" rx="2" fill="#334155"/><rect x="-11" y="-98" width="22" height="18" rx="3" fill="#fef08a"/><path d="M-11 -98 h22 M0 -98 v18" stroke="#334155" stroke-width="2"/>
+      <path d="M-15 -98 L0 -112 L15 -98z" fill="#334155"/><path d="M11 -90 L42 -98 L42 -82z" fill="#fef9c3" opacity=".45"/>`;
+    case 'moestuin': return `<path d="M-42 0 q42 -22 84 0z" fill="#78350f"/><path d="M-32 -6 q32 -12 64 0" stroke="#451a03" stroke-width="2" fill="none" opacity=".5"/>
+      ${[-26, -8, 10].map(x => `<path d="M${x - 5} -8 L${x} 6 L${x + 5} -8z" fill="#f97316" transform="translate(0 -6)"/><path d="M${x} -14 q-6 -12 -2 -18 M${x} -14 q0 -14 4 -18 M${x} -14 q6 -10 8 -14" stroke="#16a34a" stroke-width="3" fill="none" stroke-linecap="round"/>`).join('')}
+      <circle cx="28" cy="-14" r="10" fill="#4ade80"/><circle cx="24" cy="-18" r="6" fill="#22c55e"/><circle cx="32" cy="-12" r="5" fill="#86efac"/>`;
+    case 'hut': return `<rect x="-28" y="-34" width="56" height="34" fill="#b45309"/>${[-26, -18, -10].map(y => `<path d="M-28 ${y} h56" stroke="#78350f" stroke-width="2"/>`).join('')}
+      <path d="M-38 -30 L0 -66 L38 -30z" fill="#facc15"/>${[-24, -10, 4, 18].map(x => `<path d="M0 -66 L${x} -30" stroke="#ca8a04" stroke-width="1.5"/>`).join('')}
+      <path d="M-9 0 V-20 a9 9 0 0 1 18 0 V0z" fill="#451a03"/><rect x="12" y="-24" width="10" height="10" rx="2" fill="#fde68a" stroke="#78350f" stroke-width="2"/>`;
+    case 'vlag': return `<rect x="-3" y="-96" width="5" height="96" rx="2" fill="#94a3b8"/><circle cx="-0.5" cy="-98" r="5" fill="#facc15"/>
+      <path class="vlag-wapper" d="M2 -92 q14 -6 26 0 q14 6 28 0 v30 q-14 6 -28 0 q-12 -6 -26 0z" fill="#ef4444"/>
+      <path d="M26 -84 l2.6 5.4 6 .8 -4.3 4.1 1 5.9 -5.3 -2.8 -5.3 2.8 1 -5.9 -4.3 -4.1 6 -.8z" fill="#fef08a"/><rect x="-10" y="-4" width="20" height="4" rx="2" fill="#64748b"/>`;
+    case 'snoepwinkel': return `<rect x="-34" y="-46" width="68" height="46" rx="3" fill="#fce7f3"/>
+      <path d="M-40 -46 h80 l-4 14 h-72z" fill="#fff"/>${[-36, -20, -4, 12, 28].map(x => `<path d="M${x} -46 h8 l-1 14 h-8z" fill="#ec4899"/>`).join('')}
+      <path d="M-36 -32 ${[-36, -28, -20, -12, -4, 4, 12, 20, 28, 36].map(x => `q4 6 8 0`).join(' ')}" fill="none" stroke="#ec4899" stroke-width="2"/>
+      <rect x="-26" y="-26" width="24" height="18" rx="2" fill="#bae6fd" stroke="#fff" stroke-width="2"/><circle cx="-20" cy="-14" r="3" fill="#f97316"/><circle cx="-12" cy="-16" r="3" fill="#22c55e"/><circle cx="-16" cy="-20" r="2.5" fill="#a855f7"/>
+      <rect x="8" y="-24" width="14" height="24" rx="2" fill="#be185d"/><path d="M0 -46 v-18" stroke="#fff" stroke-width="3"/>
+      <circle cx="0" cy="-74" r="12" fill="#fff"/><path d="M0 -74 m-9 0 a9 9 0 1 0 9 -9 a6 6 0 1 1 -6 6 a3 3 0 1 0 3 -3" stroke="#ec4899" stroke-width="3" fill="none"/>`;
+    case 'vulkaan': return `<path d="M-44 0 L-14 -62 L14 -62 L44 0z" fill="#78716c"/><path d="M14 -62 L44 0 L10 0z" fill="#57534e"/>
+      <path d="M-14 -62 q14 -8 28 0 l-4 12 q-6 -6 -8 4 q-4 -8 -8 2 q-4 -10 -8 -6z" fill="#f97316"/><path d="M-6 -58 q-4 20 -10 30 q10 -10 12 -26z M6 -56 q6 18 4 30 q4 -14 0 -30z" fill="#fb923c"/>
+      <circle class="rook" cx="-4" cy="-76" r="8" fill="#cbd5e1" opacity=".7"/><circle class="rook r2" cx="8" cy="-88" r="7" fill="#cbd5e1" opacity=".55"/><circle cx="-2" cy="-68" r="3" fill="#fde047"/>`;
+    case 'maan': return `<circle cx="0" cy="-40" r="34" fill="#e5e7eb"/><circle cx="12" cy="-28" r="34" fill="#000" opacity=".08"/><circle cx="-10" cy="-50" r="8" fill="#cbd5e1"/><circle cx="12" cy="-32" r="6" fill="#cbd5e1"/><circle cx="-4" cy="-22" r="4" fill="#cbd5e1"/>
+      <circle cx="-14" cy="-50" r="2" fill="#1e1b4b"/><circle cx="2" cy="-50" r="2" fill="#1e1b4b"/><path d="M-10 -40 q4 4 8 0" stroke="#1e1b4b" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+    case 'regenboog': return `${['#ef4444', '#f97316', '#facc15', '#22c55e', '#3b82f6', '#a855f7'].map((k, i) => `<path d="M${-42 + i * 6} -10 a${42 - i * 6} ${42 - i * 6} 0 0 1 ${84 - i * 12} 0" stroke="${k}" stroke-width="6" fill="none"/>`).join('')}
+      <g fill="#fff"><circle cx="-38" cy="-10" r="10"/><circle cx="-28" cy="-6" r="8"/><circle cx="-46" cy="-4" r="7"/><circle cx="38" cy="-10" r="10"/><circle cx="28" cy="-6" r="8"/><circle cx="46" cy="-4" r="7"/></g>`;
+    case 'ufo': return `<ellipse cx="0" cy="-40" rx="16" ry="14" fill="#67e8f9" opacity=".9"/><ellipse cx="-5" cy="-46" rx="5" ry="3" fill="#fff" opacity=".7"/>
+      <ellipse cx="0" cy="-30" rx="42" ry="11" fill="#94a3b8"/><ellipse cx="0" cy="-33" rx="42" ry="7" fill="#cbd5e1"/>
+      ${[-28, -14, 0, 14, 28].map((x, i) => `<circle cx="${x}" cy="-27" r="3" fill="${['#facc15', '#ef4444', '#22c55e', '#38bdf8', '#f472b6'][i]}"/>`).join('')}
+      <path d="M-14 -20 L-26 0 H26 L14 -20z" fill="#fef9c3" opacity=".3"/>`;
+    default: return `<circle cx="0" cy="-30" r="24" fill="#facc15"/>`;
+  }
+}
+// Een voorwerp als los icoontje (in een eigen svg)
+function voorwerpSVG(id, grootte = 80, opties = {}) {
+  return `<svg viewBox="-55 -118 110 122" width="${grootte}" height="${grootte * 122 / 110}" aria-hidden="true" overflow="visible">${voorwerpTekening(id, opties)}</svg>`;
+}
+
+// Een grote raket met de blob (en het huisdier) achter de raampjes. Wijst naar rechts.
+function raketBlobSVG(blob, huisdier, grootte = 260) {
+  const binnen = svg => svg.replace(/^<svg[^>]*>|<\/svg>$/g, '');
+  return `<svg viewBox="0 0 260 130" width="${grootte}" height="${grootte / 2}" aria-hidden="true" overflow="visible">
+    <g class="raket-vlam"><path d="M40 50 Q-10 65 40 80 Q18 65 40 50z" fill="#f97316"/><path d="M40 56 Q8 65 40 74 Q26 65 40 56z" fill="#fde047"/></g>
+    <path d="M60 36 L28 14 L50 50z M60 94 L28 116 L50 80z" fill="#ef4444"/><path d="M60 36 L28 14 L36 30z M60 94 L28 116 L36 100z" fill="#b91c1c"/>
+    <path d="M40 46 C40 30 120 22 196 30 C236 36 254 56 256 65 C254 74 236 94 196 100 C120 108 40 100 40 84z" fill="#f1f5f9"/>
+    <path d="M40 74 C80 98 160 104 196 100 C236 94 254 74 256 65 C200 84 120 86 40 74z" fill="#cbd5e1"/>
+    <path d="M206 32 C236 38 254 56 256 65 C254 74 236 92 206 98 C218 80 218 50 206 32z" fill="#ef4444"/>
+    <circle cx="150" cy="62" r="27" fill="#0f172a"/><circle cx="150" cy="62" r="23" fill="#38bdf8"/>
+    <g transform="translate(129 41)"><svg width="42" height="42" viewBox="0 0 100 100" overflow="visible">${binnen(blobSVG(blob, 100))}</svg></g>
+    <circle cx="150" cy="62" r="23" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="3"/><path d="M134 50 q8 -10 20 -10" stroke="#fff" stroke-width="3" fill="none" opacity=".6"/>
+    ${huisdier ? `<circle cx="94" cy="62" r="17" fill="#0f172a"/><circle cx="94" cy="62" r="14" fill="#7dd3fc"/><g transform="translate(81 49)"><svg width="26" height="26" viewBox="0 0 100 100" overflow="visible">${binnen(petSVG(huisdier, 100))}</svg></g>`
+      : `<circle cx="94" cy="62" r="10" fill="#0f172a"/><circle cx="94" cy="62" r="7" fill="#7dd3fc"/>`}
+    <path d="M60 36 C100 30 130 30 150 32" stroke="#fff" stroke-width="3" fill="none" opacity=".6"/>
+  </svg>`;
+}
+
+// De eigen planeet in de ruimte, over de hele breedte (viewBox 1600 x 900).
+// Alles wat het kind verdiend heeft, staat rondom op de planeet; gekochte sterrenbeelden staan aan de hemel.
 const BT_HOEK = { tuin: 42, vlag: 64, kasteel: 86, sterrenwacht: 108, vijver: 130, snoepwinkel: 152, reuzenrad: 174, moestuin: 196,
   hut: 218, vulkaan: 240, toren: 262, school: 284, boom: 306, huis: -34 };
-function blobtopiaSVG({ kleur, voorwerpen = [], huis, huisdier, blob, uitgelicht }) {
+const BT = { CX: 800, CY: 470, R: 250 };
+// plekken aan de hemel voor de sterrenbeelden: links en rechts van de planeet, en boven/onder in de hoeken
+// (eerst de plekken waar geen titel of paneel overheen ligt)
+const BT_HEMEL = [[40, 250], [220, 300], [40, 440], [220, 480], [60, 620], [380, 700], [560, 8], [880, 8], [1000, 730], [1210, 700],
+  [360, 440], [1390, 640], [700, 760], [40, 60], [220, 90], [1240, 40], [1420, 60], [1240, 230], [1420, 260], [1240, 420], [1420, 450], [1100, 760], [480, 220], [1110, 120]];
+function blobtopiaSVG({ kleur, voorwerpen = [], huis, huisdier, blob, uitgelicht, sterrenbeelden = [], hoek = 0 }) {
   const k1 = kleur?.kleur || '#a855f7', k2 = kleur?.kleur2 || '#581c87';
   const g = nid();
-  const CX = 320, CY = 330, R = 158;
+  const { CX, CY, R } = BT;
+  const s = R / 158; // schaal van de voorwerpen
   const heb = new Set(voorwerpen);
-  const opPlaneet = (hoek, inhoud, id) => `<g transform="translate(${CX} ${CY}) rotate(${hoek}) translate(0 ${-R + 3})"><g class="bt-ding ${uitgelicht === id ? 'nieuw' : ''}">
-    <ellipse cx="0" cy="1" rx="22" ry="5" fill="#000" opacity=".22"/>${inhoud}</g></g>`;
-  const emoji = (e, grootte = 50) => `<text x="0" y="-3" text-anchor="middle" font-size="${grootte}">${e}</text>`;
-  const tekening = {
-    huis: () => `<g transform="translate(-43 -97) scale(.565)">${huisSVG(huis, 152)}</g>`,
-    vijver: () => `<ellipse cx="0" cy="-4" rx="30" ry="9" fill="#38bdf8" stroke="#0ea5e9" stroke-width="2"/><ellipse cx="-8" cy="-6" rx="10" ry="2.5" fill="#fff" opacity=".5"/><text x="8" y="-6" font-size="18" text-anchor="middle">🦆</text>`,
-    tuin: () => `<text x="-15" y="-2" font-size="22" text-anchor="middle">🌷</text><text x="2" y="-6" font-size="26" text-anchor="middle">🌻</text><text x="18" y="-2" font-size="22" text-anchor="middle">🌼</text>`,
-    moestuin: () => `<rect x="-24" y="-8" width="48" height="9" rx="3" fill="#78350f"/><text x="-10" y="-6" font-size="20" text-anchor="middle">🥕</text><text x="10" y="-6" font-size="20" text-anchor="middle">🥬</text>`
-  };
-  const sterren = Array.from({ length: 70 }, (_, i) => {
-    const x = (i * 97 + 31) % 640, y = (i * 61 + 17) % 640;
-    return `<circle class="${i % 4 === 0 ? 'bt-twinkel' : ''}" style="animation-delay:${(i % 7) * .6}s" cx="${x}" cy="${y}" r="${i % 5 === 0 ? 1.8 : 1}" fill="#fff" opacity="${0.35 + (i % 5) / 9}"/>`;
+  const opPlaneet = (h, inhoud, id, extraKlasse = '') => `<g class="bt-plek ${extraKlasse}" data-id="${id}" transform="translate(${CX} ${CY}) rotate(${h}) translate(0 ${-R + 4}) scale(${s})">
+    <g class="bt-ding ${uitgelicht === id ? 'nieuw' : ''}"><ellipse cx="0" cy="1" rx="26" ry="5" fill="#000" opacity=".22"/>${inhoud}</g></g>`;
+  const sterren = Array.from({ length: 160 }, (_, i) => {
+    const x = (i * 197 + 31) % 1600, y = (i * 83 + 17) % 900;
+    return `<circle class="${i % 4 === 0 ? 'bt-twinkel' : ''}" style="animation-delay:${(i % 7) * .6}s" cx="${x}" cy="${y}" r="${i % 6 === 0 ? 2 : 1.1}" fill="#fff" opacity="${0.3 + (i % 5) / 9}"/>`;
+  }).join('');
+  // gekochte sterrenbeelden aan de hemel (alleen de gekochte sterren; lijnen tussen twee gekochte sterren)
+  const hemel = sterrenbeelden.filter(b => b.gekocht.length).slice(0, BT_HEMEL.length).map((b, i) => {
+    const [x, y] = BT_HEMEL[i], m = 1.5;
+    const heb2 = new Set(b.gekocht);
+    const lijnen = b.lijnen.filter(([p, q]) => heb2.has(p) && heb2.has(q)).map(([p, q]) =>
+      `<line x1="${b.sterren[p][0] * m}" y1="${b.sterren[p][1] * m}" x2="${b.sterren[q][0] * m}" y2="${b.sterren[q][1] * m}" stroke="#fde68a" stroke-width="${b.vol ? 1.6 : 1}" opacity="${b.vol ? .8 : .45}"/>`).join('');
+    const pts = b.gekocht.map(n => { const [sx, sy] = b.sterren[n];
+      return `<path class="bt-twinkel" style="animation-delay:${(n % 5) * .5}s" transform="translate(${sx * m} ${sy * m})" d="M0 -6 l1.8 4.2 4.4 .5 -3.3 3 1 4.4 -3.9 -2.3 -3.9 2.3 1 -4.4 -3.3 -3 4.4 -.5z" fill="#fde047"/>`; }).join('');
+    return `<g class="bt-sterrenbeeld" transform="translate(${x} ${y})">${lijnen}${pts}${b.vol ? `<text x="75" y="158" text-anchor="middle" font-size="14" fill="#fde68a" opacity=".55">${b.naam}</text>` : ''}</g>`;
   }).join('');
   const oppervlak = Object.entries(BT_HOEK).filter(([id]) => heb.has(id))
-    .map(([id, hoek]) => opPlaneet(hoek, tekening[id] ? tekening[id]() : emoji(window.BLOBTOPIA ? window.BLOBTOPIA.VOORWERPEN.find(v => v.id === id).emoji : '⭐'), id)).join('');
-  // de blob staat bovenop, het huisdier ernaast
-  const blobje = opPlaneet(0, `<g transform="translate(-36 -70)"><svg width="72" height="72" viewBox="0 0 100 100" overflow="visible">${blobSVG(blob, 100).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg></g>`, 'blob');
-  const dier = huisdier ? opPlaneet(22, `<g transform="translate(-22 -44)">${petSVG(huisdier, 44)}</g>
-    <text x="0" y="-50" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" stroke="#0b1026" stroke-width="3" paint-order="stroke">${String(huisdier.naam).replace(/[<>&"]/g, '')}</text>`, 'huisdier') : '';
-  // in de ruimte: een eigen maan die rond de planeet draait, een ufo en een regenboog om de planeet
+    .map(([id, h]) => opPlaneet(h, voorwerpTekening(id, { huis }), id)).join('');
+  const binnen = svg => svg.replace(/^<svg[^>]*>|<\/svg>$/g, '');
+  // de blob (verplaatsbaar) en het huisdier dat erachteraan loopt
+  const blobje = opPlaneet(hoek, `<g class="bt-hup"><g transform="translate(-38 -76)"><svg width="76" height="76" viewBox="0 0 100 100" overflow="visible">${binnen(blobSVG(blob, 100))}</svg></g></g>`, 'blob', 'bt-blob');
+  const dier = huisdier ? opPlaneet(hoek + 22, `<g class="bt-hup"><g transform="translate(-24 -48)">${petSVG(huisdier, 48)}</g></g>
+    <text x="0" y="-54" text-anchor="middle" font-size="13" font-weight="700" fill="#fff" stroke="#0b1026" stroke-width="3" paint-order="stroke">${String(huisdier.naam).replace(/[<>&"]/g, '')}</text>`, 'huisdier', 'bt-dier') : '';
   const regenboog = heb.has('regenboog') ? `<g class="${uitgelicht === 'regenboog' ? 'bt-ding nieuw' : ''}" fill="none" stroke-linecap="round" opacity=".85">
-    ${['#ef4444', '#f97316', '#facc15', '#22c55e', '#3b82f6', '#a855f7'].map((c, i) => { const r = R + 92 - i * 7; const a1 = -78 * Math.PI / 180, a2 = -12 * Math.PI / 180;
-      return `<path d="M${CX + r * Math.cos(a1)} ${CY + r * Math.sin(a1)} A${r} ${r} 0 0 1 ${CX + r * Math.cos(a2)} ${CY + r * Math.sin(a2)}" stroke="${c}" stroke-width="7"/>`; }).join('')}</g>` : '';
-  const maan = heb.has('maan') ? `<g class="bt-baan" style="transform-origin:${CX}px ${CY}px"><g transform="translate(${CX + R + 92} ${CY})">
-    <circle r="22" fill="#e5e7eb"/><circle r="22" fill="url(#${g}m)"/><circle cx="-7" cy="-5" r="5" fill="#cbd5e1"/><circle cx="8" cy="7" r="4" fill="#cbd5e1"/></g></g>` : '';
-  const ufo = heb.has('ufo') ? `<g class="bt-zweef ${uitgelicht === 'ufo' ? 'bt-ding nieuw' : ''}" transform="translate(${CX - 215} ${CY - 200})"><text font-size="54" text-anchor="middle">🛸</text></g>` : '';
-  return `<svg viewBox="0 0 640 640" class="blobtopia" role="img" aria-label="Jouw planeet Blobtopia">
+    ${['#ef4444', '#f97316', '#facc15', '#22c55e', '#3b82f6', '#a855f7'].map((c, i) => { const r = R + 150 - i * 11; const a1 = -78 * Math.PI / 180, a2 = -12 * Math.PI / 180;
+      return `<path d="M${CX + r * Math.cos(a1)} ${CY + r * Math.sin(a1)} A${r} ${r} 0 0 1 ${CX + r * Math.cos(a2)} ${CY + r * Math.sin(a2)}" stroke="${c}" stroke-width="10"/>`; }).join('')}</g>` : '';
+  const maan = heb.has('maan') ? `<g class="bt-baan" style="transform-origin:${CX}px ${CY}px"><g transform="translate(${CX + R + 150} ${CY + 40}) scale(1.1)">${voorwerpTekening('maan')}</g></g>` : '';
+  const ufo = heb.has('ufo') ? `<g transform="translate(${CX - 330} ${CY - 260}) scale(1.3)"><g class="bt-zweef ${uitgelicht === 'ufo' ? 'bt-ding nieuw' : ''}">${voorwerpTekening('ufo')}</g></g>` : '';
+  return `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" class="blobtopia" role="img" aria-label="Jouw planeet Blobtopia">
     <defs>
-      <radialGradient id="${g}r" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#1e1b4b"/><stop offset="1" stop-color="#05061a"/></radialGradient>
+      <radialGradient id="${g}r" cx="50%" cy="52%" r="70%"><stop offset="0" stop-color="#1e1b4b"/><stop offset="1" stop-color="#03040f"/></radialGradient>
       <radialGradient id="${g}p" cx="36%" cy="30%" r="80%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".18" stop-color="${k1}"/><stop offset=".75" stop-color="${k2}"/><stop offset="1" stop-color="#0b1026"/></radialGradient>
-      <radialGradient id="${g}g" cx="50%" cy="50%" r="50%"><stop offset=".78" stop-color="${k1}" stop-opacity=".45"/><stop offset="1" stop-color="${k1}" stop-opacity="0"/></radialGradient>
-      <radialGradient id="${g}m" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#64748b" stop-opacity=".6"/></radialGradient>
-      <radialGradient id="${g}n" cx="70%" cy="25%" r="60%"><stop offset="0" stop-color="${k1}" stop-opacity=".22"/><stop offset="1" stop-color="${k1}" stop-opacity="0"/></radialGradient>
+      <radialGradient id="${g}g" cx="50%" cy="50%" r="50%"><stop offset=".8" stop-color="${k1}" stop-opacity=".45"/><stop offset="1" stop-color="${k1}" stop-opacity="0"/></radialGradient>
+      <radialGradient id="${g}n" cx="78%" cy="20%" r="55%"><stop offset="0" stop-color="${k1}" stop-opacity=".2"/><stop offset="1" stop-color="${k1}" stop-opacity="0"/></radialGradient>
+      <radialGradient id="${g}n2" cx="15%" cy="85%" r="50%"><stop offset="0" stop-color="#ec4899" stop-opacity=".14"/><stop offset="1" stop-color="#ec4899" stop-opacity="0"/></radialGradient>
       <clipPath id="${g}c"><circle cx="${CX}" cy="${CY}" r="${R}"/></clipPath>
     </defs>
-    <rect width="640" height="640" fill="url(#${g}r)"/><rect width="640" height="640" fill="url(#${g}n)"/>${sterren}
-    <circle cx="560" cy="560" r="26" fill="#f472b6" opacity=".5"/><circle cx="552" cy="552" r="7" fill="#fff" opacity=".25"/><circle cx="600" cy="60" r="10" fill="#38bdf8" opacity=".4"/>
+    <rect width="1600" height="900" fill="url(#${g}r)"/><rect width="1600" height="900" fill="url(#${g}n)"/><rect width="1600" height="900" fill="url(#${g}n2)"/>${sterren}
+    ${hemel}
+    <circle cx="1460" cy="800" r="34" fill="#f472b6" opacity=".45"/><circle cx="1450" cy="790" r="9" fill="#fff" opacity=".22"/><circle cx="1500" cy="90" r="14" fill="#38bdf8" opacity=".4"/>
     ${regenboog}
     <g class="bt-planeet">
-      <circle cx="${CX}" cy="${CY}" r="${R + 34}" fill="url(#${g}g)"/>
-      <circle cx="${CX}" cy="${CY}" r="${R}" fill="url(#${g}p)"/>
-      <g clip-path="url(#${g}c)">
-        <path d="M${CX - 120} ${CY - 40} q40 -50 90 -20 q30 30 -10 50 q-40 10 -30 50 q-40 20 -60 -20 q-10 -40 10 -60z" fill="${k2}" opacity=".28"/>
-        <path d="M${CX + 40} ${CY + 30} q60 -30 100 10 q10 50 -40 70 q-60 0 -60 -80z" fill="${k2}" opacity=".3"/>
-        <circle cx="${CX + 60}" cy="${CY - 70}" r="16" fill="#000" opacity=".12"/><circle cx="${CX + 64}" cy="${CY - 73}" r="12" fill="#fff" opacity=".08"/>
-        <circle cx="${CX - 40}" cy="${CY + 90}" r="22" fill="#000" opacity=".12"/><circle cx="${CX + 110}" cy="${CY + 80}" r="9" fill="#000" opacity=".12"/>
-        <circle cx="${CX + 80}" cy="${CY + 80}" r="${R}" fill="#000" opacity=".16"/>
+      <circle cx="${CX}" cy="${CY}" r="${R + 50}" fill="url(#${g}g)"/>
+      <circle class="bt-bol" cx="${CX}" cy="${CY}" r="${R}" fill="url(#${g}p)"/>
+      <g clip-path="url(#${g}c)" pointer-events="none">
+        <path d="M${CX - 180} ${CY - 60} q60 -75 135 -30 q45 45 -15 75 q-60 15 -45 75 q-60 30 -90 -30 q-15 -60 15 -90z" fill="${k2}" opacity=".28"/>
+        <path d="M${CX + 60} ${CY + 45} q90 -45 150 15 q15 75 -60 105 q-90 0 -90 -120z" fill="${k2}" opacity=".26"/>
+        <circle cx="${CX + 90}" cy="${CY - 105}" r="24" fill="#000" opacity=".12"/><circle cx="${CX - 60}" cy="${CY + 135}" r="33" fill="#000" opacity=".12"/><circle cx="${CX + 165}" cy="${CY + 120}" r="14" fill="#000" opacity=".12"/>
+        <circle cx="${CX + 120}" cy="${CY + 120}" r="${R}" fill="#000" opacity=".16"/>
       </g>
-      <circle cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>
+      <circle cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="3" pointer-events="none"/>
       ${oppervlak}${dier}${blobje}
     </g>
     ${maan}${ufo}
   </svg>`;
 }
 
-window.Art = { planeetSVG, blobSVG, alienSVG, sterrenbeeldSVG, herhalingsSterSVG, munt, raketSVG, huisSVG, petSVG, blobtopiaSVG };
+window.Art = { planeetSVG, blobSVG, alienSVG, sterrenbeeldSVG, herhalingsSterSVG, munt, raketSVG, huisSVG, petSVG, blobtopiaSVG, voorwerpSVG, raketBlobSVG, BT_PLANEET: BT };
 })();

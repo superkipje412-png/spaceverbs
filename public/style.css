@@ -275,6 +275,10 @@ details.vragen summary { cursor: pointer; font-weight: 600; color: #4338ca; }
 .lk .voorbeelden span { background: #ede9fe; color: #4c1d95; }
 .leeg { text-align: center; padding: 30px; color: #64748b; }
 
+/* sorteren */
+th .sorteer { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; white-space: nowrap; }
+th .sorteer:hover, th .sorteer.aan { color: #4338ca; }
+
 /* stem inspreken */
 .stem-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
 .stem-tabs a { text-decoration: none; color: #3730a3; background: #fff; border: 1px solid #c7d2fe; padding: 8px 14px; border-radius: 99px; font-weight: 600; }
@@ -401,6 +405,51 @@ details.vragen summary { cursor: pointer; font-weight: 600; color: #4338ca; }
 .bord .les-status { font-size: 1.2rem; }
 .bord .team-blob { width: 96px; font-size: 1rem; }
 .bord .team-blob svg { width: 84px; height: 84px; }
+
+/* ---------- Blobtopia ---------- */
+.bt-titel { margin: 6px 0 12px; }
+.bt-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: 18px; align-items: start; }
+.bt-scene { padding: 12px; }
+.bt-scene svg.blobtopia { width: 100%; height: auto; display: block; border-radius: 16px; }
+.bt-ding.nieuw { animation: verschijn 1s cubic-bezier(.34,1.56,.64,1); }
+.bt-missie h2 { font-size: 1.5rem; }
+.bt-doel { display: flex; align-items: center; gap: 12px; background: #0f1438; border: 2px solid var(--rand); border-radius: 16px; padding: 10px 14px; margin: 14px 0; }
+.bt-doel > div { flex: 1; }
+.bt-doel.leeg { border-color: var(--geel); border-style: dashed; }
+.bt-doel-ico { font-size: 2.6rem; line-height: 1; }
+.bt-route { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.bt-ronde { flex-basis: 100%; font-weight: 700; color: var(--zacht); margin-top: 6px; }
+.bt-stop { position: relative; display: flex; flex-direction: column; align-items: center; width: 104px; text-decoration: none; color: inherit; text-align: center; font-size: .85rem; }
+.bt-stop.slot { opacity: .55; }
+.bt-stop.huidig svg { filter: drop-shadow(0 0 10px #facc15); }
+.bt-stop .vinkje { right: 14px; bottom: 30px; width: 26px; height: 26px; font-size: .9rem; }
+.bt-stop .slotje { position: absolute; right: 18px; bottom: 28px; font-size: 1.2rem; }
+.aankomst { text-align: center; margin-top: 16px; }
+.aankomst .bt-scene { max-width: 760px; margin: 12px auto; padding: 0; }
+.aankomst .bt-scene svg { width: 100%; height: auto; border-radius: 16px; }
+.kleurtjes.groot { justify-content: center; }
+.kleurtjes.groot button { width: 64px; height: 64px; }
+.doelen { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.doel-kaart { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 10px; border-radius: 18px; border: 3px solid var(--rand); background: #0f1438; color: #fff; cursor: pointer; text-align: center; transition: transform .1s, border-color .1s; }
+.doel-kaart:hover { border-color: var(--geel); transform: translateY(-3px); }
+.doel-kaart.aan { border-color: var(--geel); background: #312e81; }
+.doel-kaart .doel-ico { font-size: 3rem; line-height: 1.1; min-height: 70px; display: grid; place-items: center; }
+.doel-kaart b { font-size: 1.1rem; }
+.doel-kaart small { color: var(--zacht); font-size: .82rem; }
+.twee-kol { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.afkortingen { background: #0f1438; border: 2px solid var(--rand); border-radius: 16px; padding: 12px 16px; }
+.afkortingen h3 { font-size: 1.05rem; }
+.afkortingen div { font-size: 1.1rem; margin: 2px 0; }
+.afkortingen div b { display: inline-block; min-width: 30px; color: var(--geel); }
+.dier-keuzes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.dier-keuzes button { display: flex; flex-direction: column; align-items: center; border: 2px solid var(--rand); background: #0f1438; color: #fff; border-radius: 14px; padding: 6px 4px; cursor: pointer; font-size: .8rem; }
+.dier-keuzes button.aan { border-color: var(--geel); background: #312e81; }
+.bt-beloning span { font-size: 6rem; line-height: 1.1; }
+.huis-voorbeeld svg { max-width: 100%; height: auto; }
+@media (max-width: 700px) {
+  .bt-grid, .twee-kol { grid-template-columns: 1fr; }
+  .dier-keuzes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 /* ---------- mobiel ---------- */
 @media (max-width: 700px) {

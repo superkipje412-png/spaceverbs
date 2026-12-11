@@ -10,10 +10,12 @@ Welk leerdoel bij welke planeet hoort, staat in [LEERDOELEN.md](LEERDOELEN.md).
 
 **Voor leerlingen**
 - Een eigen inlog (gebruikersnaam + makkelijk wachtwoord). De voortgang wordt bewaard, dus ze gaan de volgende keer verder waar ze gebleven waren.
-- Een eigen **blob** die ze zelf maken (kleur, ogen, naam). Bij elke gehaalde planeet krijgt de blob een nieuw spulletje, zoals antennes, een ruimtehelm, een jetpack of een gouden kroon. De blob kan alle spulletjes tegelijk dragen.
+- Een eigen **blob** die ze zelf maken (kleur, ogen, naam). Bij elke gehaalde planeet krijgt de blob een nieuw spulletje, zoals antennes, een ruimtehelm, een jetpack of een gouden kroon. De blob kan alle spulletjes tegelijk dragen, en de zonnebril heeft net zoveel glazen als de blob ogen heeft.
 - **Ruimtekaart** met 9 planeten en 8 herhalingssterren ertussen. Een planeet gaat pas open als de vorige planeet én de herhalingsster daarna gehaald zijn.
 - **Uitlegfilm per planeet**: een interactieve film waarin de eigen blob van het kind de regel uitlegt. Woorden worden in beeld opgebouwd (*fiets + t = fietst*) en de blob praat met **de stem van de leerkracht**: die spreekt de zinnen zelf in via **🎙️ Stem inspreken** (het tekstwolkje is altijd mee te lezen; niet-ingesproken zinnen staan alleen als tekst in beeld). Tussendoor stopt de film voor vragen die het kind goed moet beantwoorden om verder te gaan. De film is altijd terug te kijken vanaf het planeetscherm.
 - **Dagstart**: de eerste keer per dag dat een kind gaat oefenen, doet het eerst een **dagstart-herhaling**: 10 gemengde vragen over alle planeten die het al gehaald heeft, met uitleg na elke vraag. Daarna kijkt het de uitlegfilm van de planeet waar het mee bezig is. Pas dan mag het verder oefenen. Op de Aarde (nog niets gehaald) begint het meteen met de film. Een kind dat vandaag net een herhalingsster heeft gehaald, slaat de dagstart over.
+- **🏝️ Blobtopia**: wie Pluto haalt, vliegt naar een eigen planeet en woont daar met zijn of haar blob. Bij aankomst kiest het kind eenmalig de kleur van de planeet. Daarna kiest het steeds een **doel** (waar het voor spaart) en vliegt het op een **Sterrenmissie**: 100 vragen goed, dan een toets van 10 (alles goed). Lukt dat, dan komt het voorwerp op de planeet. Er zijn **18 voorwerpen** te verdienen, waaronder een **zelf samengesteld huis** (muren, dak, deur, ramen, schoorsteen) en een **huisdier** (soort, kleur en naam kies je één keer) dat meevliegt op de missies. Een kind op Blobtopia komt bij het inloggen direct op zijn planeet terecht, zonder uitlegfilm of dagstart. De oude sterrenkaart blijft bereikbaar.
+- **16 Sterrenmissies in 4 rondes**, gemengde werkwoorden met de tijd erbij zoals op de werkbladen: *(krijgen, vt)*, *(bijten, tt)*, *(verwerven, vd)*. Ronde 1: bijzondere werkwoorden (tt, vt) → sterke werkwoorden (tt, vt, vd) → zwakke werkwoorden (tt, vt, vd) → zwak en sterk gemengd. Ronde 2 t/m 4 volgen dezelfde opbouw, maar steeds moeilijker: met jij/je en vraagzinnen, met bijzinnen (werkwoord achteraan) en woorden die hetzelfde klinken, en als expert het voltooid deelwoord als bijvoeglijk naamwoord en Engelse werkwoorden. Waar twee vormen goed zijn (jij kunt/kan, wilde/wou), tellen ze allebei.
 - **Oefenen** in rondes van 10 vragen: 70% zelf invullen in de zin, 30% meerkeuze. Na elke vraag volgt direct uitleg met de regel. Foute vragen komen terug tot ze goed zijn.
 - **Toets**: zijn alle 100 vragen goed gemaakt, dan volgt een toets van 10 vragen. Alle 10 goed? Dan is de planeet gehaald.
 - **Herhalingsster**: na elke planeet (behalve Pluto) volgt een herhalingsster met 10 gemengde vragen van alle planeten tot nu toe. Minstens 9 goed? Dan gaat de volgende planeet open. Leerlingen kunnen eerst oefenen met gemengde vragen. Het aantal vragen en de grens stel je in met `HERHALING_AANTAL` en `HERHALING_NODIG` in `lib/spel.js`.
@@ -29,7 +31,8 @@ Welk leerdoel bij welke planeet hoort, staat in [LEERDOELEN.md](LEERDOELEN.md).
 - Leerlingen toevoegen (meerdere tegelijk: één naam per regel), verwijderen (ook meerdere tegelijk via de vinkjes), een nieuw wachtwoord geven, of naar een andere groep, planeet of herhalingsster zetten.
 - **Inlogkaartjes** om te printen en uit te knippen, met het volledige websiteadres erop (2 per rij op A4).
 - **📺 Dierentuin op het digibord**: een groot, live scherm van de klassendierentuin. De minutenbalk loopt mee, de blob van elk kind dat aan het oefenen is verschijnt in beeld, en bij een nieuw dier volgt een feestje. De dierentuin van de leerlingen en het groepsoverzicht verversen ook vanzelf.
-- Per groep een overzicht van planeet, voortgang, percentage goed, meest gemaakte soort fout, oefentijd en laatst actief. Daarnaast de foutsoorten van de hele groep en de moeilijkste vragen.
+- De leerlingenlijst is te **sorteren** op naam, planeet, % goed, oefentijd en laatst actief (klik op de kolomkop).
+- Per groep een overzicht van planeet (of Blobtopia-missie), voortgang, percentage goed, meest gemaakte soort fout, oefentijd en laatst actief. Daarnaast de foutsoorten van de hele groep en de moeilijkste vragen.
 - Per leerling: hoe vaak de uitlegfilm per planeet bekeken is (🎬), de uitslagen van de dagstart-herhalingen, voortgang per leerdoel, soorten fouten, toetsuitslagen en de laatste 40 fouten (wat de leerling schreef en wat het had moeten zijn).
 - **🎙️ Stem inspreken**: spreek per uitlegfilm de zinnen van de blob in, luister ze terug en neem opnieuw op als je wilt. Leerlingen horen de stem van hun eigen leerkracht; heeft die een zin niet ingesproken, dan die van de beheerder. Opnemen werkt in Chrome, Edge of Safari op de computer waar SpaceVerbs draait (`http://localhost:3000`) of online via https.
 - Per groep stel je in hoeveel minuten de klas samen moet oefenen voor een nieuw aliendier (standaard 30).
@@ -84,6 +87,8 @@ Alle 900 vragen staan in `data/vragen.json`. Ze worden gemaakt door `scripts/maa
 - Pas `data/vragen.json` direct aan en herstart de server, **of**
 - pas de werkwoorden en zinnen aan in `scripts/maak-vragen.js` en draai `npm run vragen`.
 
+De 1600 vragen van de Sterrenmissies staan in `data/missies.json` en worden gemaakt door `scripts/maak-missies.js` (`npm run missies`). De missies, voorwerpen en huisdieren zelf staan in `lib/blobtopia.js`.
+
 Let op: de vraag-id's (`p1-001` enzovoort) koppelen de voortgang van leerlingen aan de vragen. Maak je de vragenbank opnieuw terwijl er al leerlingen oefenen, dan kan hun voortgang per planeet veranderen.
 
 ## Privacy
@@ -98,6 +103,7 @@ Let op: de vraag-id's (`p1-001` enzovoort) koppelen de voortgang van leerlingen 
 server.js              webserver + API
 lib/planeten.js        de 9 planeten en hun leerdoel en uitleg
 lib/spel.js            munten, sterrenbeelden, aliendieren, blob-spulletjes
+lib/blobtopia.js       Blobtopia: de 16 Sterrenmissies, 18 voorwerpen, huisdieren, planeetkleuren
 lib/fouten.js          indeling van fouten in soorten
 lib/db.js              database (SQLite, ingebouwd in Node.js)
 scripts/maak-vragen.js maakt de vragenbank

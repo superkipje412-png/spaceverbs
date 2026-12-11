@@ -48,7 +48,16 @@ function blobSVG(blob, grootte = 120) {
   const acc = {
     antenne: `<path d="M40 22 Q36 8 30 6 M60 22 Q64 8 70 6" stroke="${k}" stroke-width="3" fill="none"/><circle cx="30" cy="6" r="4" fill="#facc15"/><circle cx="70" cy="6" r="4" fill="#facc15"/>`,
     helm: `<circle cx="50" cy="52" r="42" fill="#bae6fd" opacity=".25" stroke="#e0f2fe" stroke-width="3"/><path d="M24 28 Q30 18 40 16" stroke="#fff" stroke-width="3" fill="none" opacity=".8"/>`,
-    bril: `<rect x="26" y="38" width="20" height="13" rx="5" fill="#0f172a"/><rect x="54" y="38" width="20" height="13" rx="5" fill="#0f172a"/><path d="M46 43 h8" stroke="#0f172a" stroke-width="3"/><path d="M29 41 l5 0" stroke="#fff" stroke-width="2" opacity=".6"/>`,
+    // de zonnebril heeft net zoveel glazen als de blob ogen heeft
+    bril: (() => {
+      const glazen = ogen.map(([x, y, r]) => ({ x: x - r - 3, y: y - r + 1, b: 2 * r + 6, h: 2 * r - 1 }));
+      const bruggen = glazen.slice(1).map((g, i) => {
+        const v = glazen[i];
+        return `<path d="M${v.x + v.b} ${v.y + v.h / 2} L${g.x} ${g.y + g.h / 2}" stroke="#0f172a" stroke-width="3"/>`;
+      }).join('');
+      const zijkant = `<path d="M${glazen[0].x} ${glazen[0].y + 3} l-8 -3 M${glazen.at(-1).x + glazen.at(-1).b} ${glazen.at(-1).y + 3} l8 -3" stroke="#0f172a" stroke-width="3"/>`;
+      return zijkant + bruggen + glazen.map(g => `<rect x="${g.x}" y="${g.y}" width="${g.b}" height="${g.h}" rx="5" fill="#0f172a"/><path d="M${g.x + 3} ${g.y + 3} l5 0" stroke="#fff" stroke-width="2" opacity=".6"/>`).join('');
+    })(),
     koptelefoon: `<path d="M18 50 Q18 14 50 14 Q82 14 82 50" stroke="#334155" stroke-width="5" fill="none"/><rect x="11" y="44" width="12" height="20" rx="5" fill="#ef4444"/><rect x="77" y="44" width="12" height="20" rx="5" fill="#ef4444"/>`,
     cape: `<path d="M24 60 Q10 90 20 98 L80 98 Q90 90 76 60z" fill="#dc2626" opacity=".95"/>`,
     ring: `<ellipse cx="50" cy="76" rx="44" ry="9" fill="none" stroke="#fde68a" stroke-width="4"/>`,
@@ -144,5 +153,75 @@ function raketSVG(grootte = 48) {
   return `<svg viewBox="0 0 64 64" width="${grootte}" height="${grootte}" aria-hidden="true" class="raket"><path d="M32 4 C44 14 46 30 42 44 H22 C18 30 20 14 32 4z" fill="#f1f5f9"/><circle cx="32" cy="24" r="6" fill="#38bdf8" stroke="#0f172a" stroke-width="2"/><path d="M22 36 L12 50 L22 46z M42 36 L52 50 L42 46z" fill="#ef4444"/><path d="M26 44 h12 l-6 14z" fill="#f97316" class="vlam"/></svg>`;
 }
 
-window.Art = { planeetSVG, blobSVG, alienSVG, sterrenbeeldSVG, herhalingsSterSVG, munt, raketSVG };
+// ---------- Blobtopia ----------
+// Een samengesteld huis (muur, dak, deur, ramen, schoorsteen). Ankerpunt: onderkant midden.
+function huisSVG(h, grootte = 140) {
+  const H = { muur: '#fef3c7', dak: 'punt', dakkleur: '#dc2626', deur: '#92400e', ramen: 'vierkant', schoorsteen: true, ...(h || {}) };
+  const raam = (x, y) => H.ramen === 'rond' ? `<circle cx="${x + 9}" cy="${y + 9}" r="9" fill="#bae6fd" stroke="#334155" stroke-width="2"/>`
+    : H.ramen === 'boog' ? `<path d="M${x} ${y + 18} V${y + 8} a9 9 0 0 1 18 0 V${y + 18}z" fill="#bae6fd" stroke="#334155" stroke-width="2"/>`
+    : `<rect x="${x}" y="${y}" width="18" height="18" fill="#bae6fd" stroke="#334155" stroke-width="2"/><path d="M${x + 9} ${y} v18 M${x} ${y + 9} h18" stroke="#334155" stroke-width="1.5"/>`;
+  const dak = {
+    punt: `<path d="M14 62 L70 16 L126 62z" fill="${H.dakkleur}" stroke="#0f172a" stroke-width="2"/>`,
+    plat: `<rect x="16" y="50" width="108" height="14" rx="3" fill="${H.dakkleur}" stroke="#0f172a" stroke-width="2"/>`,
+    koepel: `<path d="M24 62 a46 40 0 0 1 92 0z" fill="${H.dakkleur}" stroke="#0f172a" stroke-width="2"/><circle cx="70" cy="22" r="5" fill="#facc15"/>`,
+    toren: `<path d="M14 62 L70 34 L126 62z" fill="${H.dakkleur}" stroke="#0f172a" stroke-width="2"/><rect x="88" y="14" width="22" height="34" fill="${H.muur}" stroke="#0f172a" stroke-width="2"/><path d="M84 16 L99 -4 L114 16z" fill="${H.dakkleur}" stroke="#0f172a" stroke-width="2"/>`
+  }[H.dak] || '';
+  const schoorsteen = H.schoorsteen && H.dak !== 'toren' ? `<rect x="92" y="22" width="14" height="30" fill="#78716c" stroke="#0f172a" stroke-width="2"/><circle cx="99" cy="12" r="5" fill="#e5e7eb" opacity=".7"/><circle cx="106" cy="4" r="4" fill="#e5e7eb" opacity=".5"/>` : '';
+  return `<svg viewBox="0 -10 140 150" width="${grootte}" height="${grootte * 150 / 140}" aria-hidden="true">
+    ${schoorsteen}
+    <rect x="22" y="60" width="96" height="78" fill="${H.muur}" stroke="#0f172a" stroke-width="2"/>
+    ${dak}
+    ${raam(32, 74)}${raam(90, 74)}
+    <rect x="58" y="100" width="24" height="38" rx="3" fill="${H.deur}" stroke="#0f172a" stroke-width="2"/><circle cx="77" cy="120" r="2.5" fill="#facc15"/>
+  </svg>`;
+}
+
+// De eigen planeet met alles wat het kind verdiend heeft. Coördinaten in een vlak van 800 x 460.
+function blobtopiaSVG({ kleur, voorwerpen = [], huis, huisdier, blob, VOORWERPEN, uitgelicht }) {
+  const k1 = kleur?.kleur || '#a855f7', k2 = kleur?.kleur2 || '#581c87';
+  const g = nid();
+  const R = 620, cx = 400, cy = 870;
+  const opp = x => cy - Math.sqrt(R * R - (x - cx) ** 2); // hoogte van de grond op plek x
+  const heb = new Set(voorwerpen);
+  const stuk = id => VOORWERPEN.find(v => v.id === id);
+  const plaats = (id, inhoud, breed, extra = '') => {
+    const v = stuk(id), rij = v.plek.rij;
+    const s = rij === 1 ? 1.15 : 0.8;
+    const y = v.plek.lucht ?? (opp(v.plek.x) + (rij === 1 ? 70 : 4));
+    return `<g class="bt-ding ${uitgelicht === id ? 'nieuw' : ''}" transform="translate(${v.plek.x} ${y}) scale(${s})">${extra}${inhoud(breed)}</g>`;
+  };
+  const emoji = (e, grootte = 64) => () => `<text x="0" y="0" text-anchor="middle" font-size="${grootte}" dominant-baseline="auto">${e}</text>`;
+  const sterren = Array.from({ length: 40 }, (_, i) => `<circle cx="${(i * 137) % 800}" cy="${(i * 53) % 260}" r="${i % 3 ? 1 : 1.8}" fill="#fff" opacity="${0.3 + (i % 5) / 8}"/>`).join('');
+  const lagen = { lucht: [], achter: [], voor: [] };
+  for (const v of VOORWERPEN) {
+    if (!heb.has(v.id) || v.id === 'huisdier') continue;
+    let tekening;
+    if (v.id === 'huis') tekening = plaats('huis', () => `<g transform="translate(-70 -150)">${huisSVG(huis, 140)}</g>`);
+    else if (v.id === 'vijver') tekening = plaats('vijver', () => `<ellipse cx="0" cy="-8" rx="62" ry="16" fill="#38bdf8" stroke="#0ea5e9" stroke-width="3"/><text x="10" y="-12" font-size="30" text-anchor="middle">🦆</text>`);
+    else if (v.id === 'tuin') tekening = plaats('tuin', () => `<text x="-30" y="0" font-size="34" text-anchor="middle">🌷</text><text x="0" y="-6" font-size="40" text-anchor="middle">🌻</text><text x="32" y="0" font-size="34" text-anchor="middle">🌼</text>`);
+    else if (v.id === 'moestuin') tekening = plaats('moestuin', () => `<rect x="-44" y="-12" width="88" height="14" rx="4" fill="#78350f"/><text x="-22" y="-8" font-size="30" text-anchor="middle">🥕</text><text x="14" y="-8" font-size="30" text-anchor="middle">🥬</text>`);
+    else if (v.id === 'regenboog') tekening = plaats('regenboog', () => `<text x="0" y="0" font-size="110" text-anchor="middle">🌈</text>`);
+    else tekening = plaats(v.id, emoji(v.emoji, v.plek.lucht ? 70 : 74));
+    (v.plek.lucht ? lagen.lucht : v.plek.rij === 1 ? lagen.voor : lagen.achter).push(tekening);
+  }
+  // de blob staat in het midden, het huisdier ernaast
+  const blobY = opp(400) + 70;
+  const dier = huisdier ? `<g class="bt-dier" transform="translate(438 ${blobY - 62})"><svg width="64" height="64" viewBox="0 0 100 100" overflow="visible">${alienSVG({ soort: huisdier.soort, kleur: huisdier.kleur, open: true }, 100).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>
+    <text x="32" y="80" text-anchor="middle" font-size="15" font-weight="700" fill="#fff" stroke="#0b1026" stroke-width="3" paint-order="stroke">${String(huisdier.naam).replace(/[<>&"]/g, '')}</text></g>` : '';
+  return `<svg viewBox="0 0 800 460" class="blobtopia" role="img" aria-label="Jouw planeet">
+    <defs><radialGradient id="${g}" cx="50%" cy="20%" r="70%"><stop offset="0" stop-color="${k1}"/><stop offset="1" stop-color="${k2}"/></radialGradient>
+      <linearGradient id="${g}l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1026"/><stop offset="1" stop-color="#1e1b4b"/></linearGradient></defs>
+    <rect width="800" height="460" fill="url(#${g}l)"/>${sterren}
+    ${lagen.lucht.join('')}
+    <circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#${g})"/>
+    <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="6"/>
+    <ellipse cx="200" cy="420" rx="40" ry="10" fill="#000" opacity=".12"/><ellipse cx="610" cy="440" rx="55" ry="12" fill="#000" opacity=".1"/>
+    ${lagen.achter.join('')}
+    <g transform="translate(345 ${blobY - 112})"><svg width="110" height="110" viewBox="0 0 100 100" overflow="visible">${blobSVG(blob, 100).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg></g>
+    ${dier}
+    ${lagen.voor.join('')}
+  </svg>`;
+}
+
+window.Art = { planeetSVG, blobSVG, alienSVG, sterrenbeeldSVG, herhalingsSterSVG, munt, raketSVG, huisSVG, blobtopiaSVG };
 })();

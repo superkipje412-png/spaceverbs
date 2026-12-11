@@ -9,7 +9,8 @@
   },
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server.js",
-    "vragen": "node scripts/maak-vragen.js"
+    "vragen": "node scripts/maak-vragen.js",
+    "missies": "node scripts/maak-missies.js"
   },
   "dependencies": {
     "@libsql/client": "^0.15.15"

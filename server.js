@@ -10,6 +10,7 @@ const db = require('./lib/db');
 const { PLANETEN } = require('./lib/planeten');
 const { norm, categorie, CATEGORIEEN } = require('./lib/fouten');
 const SPEL = require('./lib/spel');
+const BT = require('./lib/blobtopia');
 const { ALLE } = require('./scripts/maak-vragen');
 
 const PORT = process.env.PORT || 3000;
@@ -21,8 +22,20 @@ if (!fs.existsSync(vragenBestand)) {
   fs.writeFileSync(vragenBestand, JSON.stringify(require('./scripts/maak-vragen').bouw(), null, 1));
 }
 const VRAGEN = JSON.parse(fs.readFileSync(vragenBestand, 'utf8'));
-const VRAAG = new Map(VRAGEN.map(v => [v.id, v]));
+// Vragen voor de Sterrenmissies op Blobtopia (planeet = 10 + missienummer)
+const missieBestand = path.join(__dirname, 'data', 'missies.json');
+if (!fs.existsSync(missieBestand)) {
+  fs.writeFileSync(missieBestand, JSON.stringify(require('./scripts/maak-missies').bouwMissies(), null, 1));
+}
+const MISSIEVRAGEN = JSON.parse(fs.readFileSync(missieBestand, 'utf8'));
+const VRAAG = new Map([...VRAGEN, ...MISSIEVRAGEN].map(v => [v.id, v]));
 const PER_PLANEET = PLANETEN.map((_, p) => VRAGEN.filter(v => v.planeet === p));
+const PER_MISSIE = BT.MISSIES.map((_, m) => MISSIEVRAGEN.filter(v => v.missie === m));
+const MISSIE_BASIS = 10; // planeetnummer van missie 0 in de tabellen voortgang/pogingen/toetsen
+// Een antwoord is goed als het gelijk is aan het antwoord of aan een van de andere goede vormen (jij kunt / jij kan)
+// Waar een vraag vandaan komt, voor de leerkracht (planeet of missie)
+const plekNaam = v => (v.missie !== undefined ? `🚀 ${BT.MISSIES[v.missie].naam}` : PLANETEN[v.planeet].naam);
+const isGoed = (v, antwoord) => [v.antwoord, ...(v.ook || [])].some(a => norm(a) === norm(antwoord));
 const VORMEN = new Map(ALLE.map(w => [w.inf, { stam: w.stam, ott3: w.ott3, inf: w.inf, ovt: w.ovt, ovtmv: w.ovtmv, vd: w.vd }]));
 const AANTAL = p => PER_PLANEET[p].length;
 
@@ -143,8 +156,38 @@ function gemengd(k, n) {
   return schud(uit);
 }
 function vraagVoorLeerling(v) {
-  const { id, type, zin, ww, opties, hoofdletter, planeet } = v;
-  return { id, type, zin, ww, opties, hoofdletter, planeet };
+  const { id, type, zin, ww, opties, hoofdletter, planeet, tijd } = v;
+  return { id, type, zin, ww, opties, hoofdletter, planeet, tijd };
+}
+
+// ---------- Blobtopia ----------
+const opBlobtopia = l => l.planeet >= PLANETEN.length;
+function thuisVan(l) {
+  let t = {};
+  try { t = JSON.parse(l.thuis) || {}; } catch { /* nog niets */ }
+  return { kleur: null, doel: null, voorwerpen: [], huis: null, huisdier: null, ...t };
+}
+const bewaarThuis = (l, t) => db.run('UPDATE leerlingen SET thuis = ? WHERE id = ?', JSON.stringify(t), l.id);
+async function gedaanMissie(leerlingId, m) {
+  return (await db.get('SELECT COUNT(*) AS n FROM voortgang WHERE leerling_id = ? AND planeet = ? AND goed > 0', leerlingId, MISSIE_BASIS + m)).n;
+}
+function magMissie(l, m) {
+  m = Number(m);
+  if (!opBlobtopia(l) || !Number.isInteger(m) || m < 0 || m >= BT.MISSIES.length || m > l.missie) throw new Fout(403, 'Deze missie is nog op slot.');
+  return m;
+}
+async function blobtopiaStatus(l) {
+  const t = thuisVan(l);
+  const rijen = await db.all('SELECT planeet, COUNT(*) AS n FROM voortgang WHERE leerling_id = ? AND planeet >= ? AND goed > 0 GROUP BY planeet', l.id, MISSIE_BASIS);
+  return {
+    naam: BT.NAAM, thuis: t, missie: l.missie, klaar: l.missie >= BT.MISSIES.length,
+    missies: BT.MISSIES.map((m, i) => {
+      const gedaan = rijen.find(r => r.planeet === MISSIE_BASIS + i)?.n || 0;
+      return { ...m, nr: i, gedaan, totaal: PER_MISSIE[i].length,
+        status: i < l.missie ? 'klaar' : i === l.missie ? 'huidig' : 'slot',
+        toets_open: i === l.missie && gedaan >= PER_MISSIE[i].length && !!t.doel };
+    })
+  };
 }
 async function leerlingStatus(l) {
   const gedaan = await gedaanPerPlaneet(l.id);
@@ -165,7 +208,8 @@ async function leerlingStatus(l) {
     })),
     herhaling: { aantal: SPEL.HERHALING_AANTAL, nodig: SPEL.HERHALING_NODIG },
     dierentuin: dierentuin(groep),
-    accessoires: SPEL.ACCESSOIRES.map(a => ({ ...a, open: a.planeet < l.planeet }))
+    accessoires: SPEL.ACCESSOIRES.map(a => ({ ...a, open: a.planeet < l.planeet })),
+    blobtopia: opBlobtopia(l) ? await blobtopiaStatus(l) : null
   };
 }
 
@@ -305,6 +349,13 @@ route('GET', '/api/oefenen', 'leerling', async ({ l, query }) => {
     if (k >= PLANETEN.length - 1 || (k === hoogstePlaneet(l) && l.herhaling === null)) throw new Fout(403, 'Deze herhalingsster is nog op slot.');
     return { ster: k, vragen: gemengd(k, 10).map(vraagVoorLeerling) };
   }
+  if (query.missie !== undefined) {
+    const m = magMissie(l, query.missie);
+    const goed = new Set((await db.all('SELECT vraag_id FROM voortgang WHERE leerling_id = ? AND planeet = ? AND goed > 0', l.id, MISSIE_BASIS + m)).map(r => r.vraag_id));
+    const open = schud(PER_MISSIE[m].filter(v => !goed.has(v.id)));
+    const herhaal = schud(PER_MISSIE[m].filter(v => goed.has(v.id)));
+    return { missie: m, vragen: [...open, ...herhaal].slice(0, 10).map(vraagVoorLeerling) };
+  }
   const p = magPlaneet(l, query.planeet);
   eerstStapKlaar(l, p);
   const goed = new Set((await db.all('SELECT vraag_id FROM voortgang WHERE leerling_id = ? AND planeet = ? AND goed > 0', l.id, p)).map(r => r.vraag_id));
@@ -317,10 +368,11 @@ route('GET', '/api/oefenen', 'leerling', async ({ l, query }) => {
 route('POST', '/api/antwoord', 'leerling', async ({ l, body }) => {
   const v = VRAAG.get(String(body.id));
   if (!v) throw new Fout(404, 'Vraag niet gevonden');
-  magPlaneet(l, v.planeet);
-  eerstStapKlaar(l, v.planeet);
+  const missie = v.missie !== undefined;
+  if (missie) magMissie(l, v.missie);
+  else { magPlaneet(l, v.planeet); eerstStapKlaar(l, v.planeet); }
   const antwoord = String(body.antwoord || '').slice(0, 60);
-  const goed = norm(antwoord) === norm(v.antwoord);
+  const goed = isGoed(v, antwoord);
   const cat = goed ? null : categorie(antwoord, v, VORMEN.get(v.ww));
   const nieuwDier = await telTijd(l, body.sec);
 
@@ -337,10 +389,10 @@ route('POST', '/api/antwoord', 'leerling', async ({ l, body }) => {
     if (reeks % 5 === 0) bonus = SPEL.MUNTEN.reeks;
   }
   await db.run('UPDATE leerlingen SET munten = munten + ?, reeks = ? WHERE id = ?', verdiend + bonus, reeks, l.id);
-  const gedaan = (await gedaanPerPlaneet(l.id))[v.planeet];
+  const gedaan = missie ? await gedaanMissie(l.id, v.missie) : (await gedaanPerPlaneet(l.id))[v.planeet];
   return {
     goed, antwoord: v.antwoord, uitleg: v.uitleg, regel: v.regel, verdiend, bonus, reeks,
-    munten: l.munten + verdiend + bonus, gedaan, totaal: AANTAL(v.planeet), nieuwDier
+    munten: l.munten + verdiend + bonus, gedaan, totaal: missie ? PER_MISSIE[v.missie].length : AANTAL(v.planeet), nieuwDier
   };
 });
 
@@ -352,6 +404,66 @@ route('POST', '/api/toets/start', 'leerling', async ({ l, body }) => {
   const vragen = schud(PER_PLANEET[p]).slice(0, SPEL.TOETS_AANTAL);
   const { lastInsertRowid } = await db.run('INSERT INTO toetsen (leerling_id, planeet, vragen) VALUES (?, ?, ?)', l.id, p, JSON.stringify(vragen.map(v => v.id)));
   return { toets_id: Number(lastInsertRowid), vragen: vragen.map(vraagVoorLeerling) };
+});
+
+route('POST', '/api/missie/toets/start', 'leerling', async ({ l, body }) => {
+  const m = magMissie(l, body.missie);
+  if (m !== l.missie) throw new Fout(400, 'Deze missie heb je al gehaald!');
+  if (!thuisVan(l).doel) throw new Fout(400, 'Kies eerst voor welk voorwerp je spaart.');
+  if (await gedaanMissie(l.id, m) < PER_MISSIE[m].length) throw new Fout(400, 'Maak eerst alle vragen van deze missie goed.');
+  const vragen = schud(PER_MISSIE[m]).slice(0, SPEL.TOETS_AANTAL);
+  const { lastInsertRowid } = await db.run("INSERT INTO toetsen (leerling_id, planeet, vragen, soort) VALUES (?, ?, ?, 'missie')", l.id, MISSIE_BASIS + m, JSON.stringify(vragen.map(v => v.id)));
+  return { toets_id: Number(lastInsertRowid), vragen: vragen.map(vraagVoorLeerling) };
+});
+
+// Aankomst op Blobtopia: eenmalig de kleur van de eigen planeet kiezen
+route('POST', '/api/thuis/aankomst', 'leerling', async ({ l, body }) => {
+  if (!opBlobtopia(l)) throw new Fout(403, 'Haal eerst alle planeten!');
+  const t = thuisVan(l);
+  if (t.kleur) throw new Fout(400, 'Je planeet heeft al een kleur.');
+  const kleur = BT.PLANEETKLEUREN.find(k => k.id === body.kleur);
+  if (!kleur) throw new Fout(400, 'Kies een kleur.');
+  t.kleur = kleur.id;
+  await bewaarThuis(l, t);
+  return { ok: true };
+});
+// Kiezen voor welk voorwerp je spaart (kan zolang de missie nog niet gehaald is)
+route('POST', '/api/thuis/doel', 'leerling', async ({ l, body }) => {
+  if (!opBlobtopia(l)) throw new Fout(403, 'Haal eerst alle planeten!');
+  const t = thuisVan(l);
+  const v = BT.VOORWERPEN.find(x => x.id === body.voorwerp);
+  if (!v || t.voorwerpen.includes(v.id)) throw new Fout(400, 'Dit voorwerp kun je niet kiezen.');
+  t.doel = v.id;
+  await bewaarThuis(l, t);
+  return { ok: true };
+});
+// Het huisdier: soort, kleur en naam kies je één keer
+route('POST', '/api/thuis/huisdier', 'leerling', async ({ l, body }) => {
+  const t = thuisVan(l);
+  if (!t.voorwerpen.includes('huisdier')) throw new Fout(400, 'Verdien eerst een huisdier met een missie!');
+  if (t.huisdier) throw new Fout(400, 'Je hebt al een huisdier gekozen.');
+  const soort = BT.HUISDIEREN.find(h => h.soort === body.soort);
+  const kleur = BT.DIERKLEUREN.includes(body.kleur) ? body.kleur : BT.DIERKLEUREN[0];
+  const naam = String(body.naam || '').trim().slice(0, 16);
+  if (!soort || !naam) throw new Fout(400, 'Kies een huisdier en geef het een naam.');
+  t.huisdier = { soort: soort.soort, kleur, naam };
+  await bewaarThuis(l, t);
+  return { ok: true };
+});
+// Het huis samenstellen (mag je altijd weer aanpassen)
+route('POST', '/api/thuis/huis', 'leerling', async ({ l, body }) => {
+  const t = thuisVan(l);
+  if (!t.voorwerpen.includes('huis')) throw new Fout(400, 'Verdien eerst een huis met een missie!');
+  const H = BT.HUIS, uit = { ...BT.STANDAARD_HUIS };
+  if (H.muur.includes(body.muur)) uit.muur = body.muur;
+  if (H.dak.some(d => d.id === body.dak)) uit.dak = body.dak;
+  if (H.dakkleur.includes(body.dakkleur)) uit.dakkleur = body.dakkleur;
+  if (H.deur.includes(body.deur)) uit.deur = body.deur;
+  if (H.ramen.some(r => r.id === body.ramen)) uit.ramen = body.ramen;
+  uit.schoorsteen = !!body.schoorsteen;
+  t.huis = uit;
+  await bewaarThuis(l, t);
+  return { ok: true };
 });
 
 route('POST', '/api/ster/start', 'leerling', async ({ l, body }) => {
@@ -395,7 +507,7 @@ route('POST', '/api/toets/antwoord', 'leerling', async ({ l, body }) => {
   if (!ids.includes(id) || antwoorden.some(a => a.id === id)) throw new Fout(400, 'Deze vraag hoort niet bij de toets.');
   const v = VRAAG.get(id);
   const antwoord = String(body.antwoord || '').slice(0, 60);
-  const goed = norm(antwoord) === norm(v.antwoord);
+  const goed = isGoed(v, antwoord);
   antwoorden.push({ id, antwoord, goed });
   const nieuwDier = await telTijd(l, body.sec);
   const dagstart = t.soort === 'dagstart';
@@ -418,6 +530,26 @@ route('POST', '/api/toets/antwoord', 'leerling', async ({ l, body }) => {
     await db.run('UPDATE toetsen SET antwoorden = ?, score = ?, gehaald = 1, klaar = ? WHERE id = ?', JSON.stringify(antwoorden), score, nu(), t.id);
     await db.run('UPDATE leerlingen SET dagstart_dag = ?, munten = munten + ? WHERE id = ?', vandaag(), SPEL.MUNTEN.dagstart, l.id);
     return { klaar: true, score, totaal: ids.length, nieuwDier, ...feedback, munten: feedback.munten + SPEL.MUNTEN.dagstart, dagstart_bonus: SPEL.MUNTEN.dagstart };
+  }
+  if (t.soort === 'missie') {
+    // Sterrenmissie: alle 10 goed → missie gehaald en het voorwerp komt op je planeet
+    const m = t.planeet - MISSIE_BASIS;
+    const gehaald = score === ids.length;
+    await db.run('UPDATE toetsen SET antwoorden = ?, score = ?, gehaald = ?, klaar = ? WHERE id = ?', JSON.stringify(antwoorden), score, gehaald ? 1 : 0, nu(), t.id);
+    let voorwerp = null, verdiend = 0;
+    const th = thuisVan(l);
+    if (gehaald && m === l.missie && th.doel) {
+      voorwerp = BT.VOORWERPEN.find(x => x.id === th.doel);
+      th.voorwerpen.push(th.doel);
+      th.doel = null;
+      if (voorwerp.id === 'huis' && !th.huis) th.huis = { ...BT.STANDAARD_HUIS };
+      verdiend = SPEL.MUNTEN.toets;
+      await db.run('UPDATE leerlingen SET missie = missie + 1, thuis = ?, munten = munten + ? WHERE id = ?', JSON.stringify(th), verdiend, l.id);
+    }
+    return {
+      klaar: true, score, totaal: ids.length, nodig: ids.length, gehaald, verdiend, nieuwDier, missie: true, voorwerp,
+      nakijken: antwoorden.map(a => { const v = VRAAG.get(a.id); return { zin: v.zin, ww: v.ww, tijd: v.tijd, antwoord: a.antwoord, goed: a.goed, juist: v.antwoord, uitleg: v.uitleg, hoofdletter: !!v.hoofdletter }; })
+    };
   }
   const ster = t.soort === 'ster';
   const nodig = ster ? SPEL.HERHALING_NODIG : ids.length;
@@ -563,7 +695,9 @@ route('GET', '/api/lk/groepen/:id', 'leerkracht', async ({ lk, params }) => {
     const top = foutRijen.find(r => r.leerling_id === l.id);
     return {
       id: l.id, naam: l.naam, gebruikersnaam: l.gebruikersnaam, wachtwoord: l.wachtwoord, planeet: l.planeet, herhaling: l.herhaling,
-      gedaan: l.planeet < PLANETEN.length ? gedaan[l.planeet] : null, munten: l.munten,
+      gedaan: l.planeet < PLANETEN.length ? gedaan[l.planeet] : (gedaanRijen.find(r => r.leerling_id === l.id && r.planeet === MISSIE_BASIS + l.missie)?.n || 0),
+      munten: l.munten, missie: l.missie,
+      voorwerpen: thuisVan(l).voorwerpen.length,
       oefen_min: Math.round(l.oefen_sec / 60), laatst_actief: l.laatst_actief, pogingen: p.n,
       percentage_goed: p.n ? Math.round((p.g / p.n) * 100) : null,
       meeste_fouten: top ? CATEGORIEEN[top.categorie] : null, blob: blobVan(l)
@@ -574,7 +708,7 @@ route('GET', '/api/lk/groepen/:id', 'leerkracht', async ({ lk, params }) => {
     .map(r => ({ ...r, label: CATEGORIEEN[r.categorie] || r.categorie }));
   const moeilijk = (await db.all(`SELECT vraag_id, SUM(goed = 0) AS fout, COUNT(*) AS totaal FROM pogingen p JOIN leerlingen l ON l.id = p.leerling_id
     WHERE l.groep_id = ? GROUP BY vraag_id HAVING fout > 0 ORDER BY fout DESC, totaal ASC LIMIT 10`, g.id))
-    .map(r => { const v = VRAAG.get(r.vraag_id); return { ...r, zin: v.zin, ww: v.ww, antwoord: v.antwoord, planeet: v.planeet }; });
+    .map(r => { const v = VRAAG.get(r.vraag_id); return { ...r, zin: v.zin, ww: v.ww, tijd: v.tijd, antwoord: v.antwoord, planeet: v.planeet, plek: plekNaam(v) }; });
   return { groep: { id: g.id, naam: g.naam, minuten_per_dier: g.minuten_per_dier }, dierentuin: dierentuin(g), leerlingen, fouten, moeilijk };
 });
 
@@ -605,15 +739,19 @@ route('GET', '/api/lk/leerlingen/:id', 'leerkracht', async ({ lk, params }) => {
   const fouten = (await db.all('SELECT categorie, COUNT(*) AS n FROM pogingen WHERE leerling_id = ? AND goed = 0 GROUP BY categorie ORDER BY n DESC', l.id))
     .map(r => ({ ...r, label: CATEGORIEEN[r.categorie] || r.categorie }));
   const recent = (await db.all('SELECT * FROM pogingen WHERE leerling_id = ? AND goed = 0 ORDER BY id DESC LIMIT 40', l.id))
-    .map(r => { const v = VRAAG.get(r.vraag_id); return { zin: v.zin, ww: v.ww, antwoord: r.antwoord, juist: v.antwoord, label: CATEGORIEEN[r.categorie], modus: r.modus, tijd: r.tijd, planeet: v.planeet }; });
+    .map(r => { const v = VRAAG.get(r.vraag_id); return { zin: v.zin, ww: v.ww, vtijd: v.tijd, antwoord: r.antwoord, juist: v.antwoord, label: CATEGORIEEN[r.categorie], modus: r.modus, tijd: r.tijd, planeet: v.planeet, plek: plekNaam(v) }; });
   const toetsen = (await db.all('SELECT planeet, soort, score, gehaald, klaar, vragen FROM toetsen WHERE leerling_id = ? AND klaar IS NOT NULL ORDER BY id DESC', l.id))
     .map(t => ({ planeet: t.planeet, soort: t.soort, score: t.score, gehaald: t.gehaald, klaar: t.klaar, totaal: JSON.parse(t.vragen).length,
-      naam: t.soort === 'ster' ? `⭐ Herhalingsster na ${PLANETEN[t.planeet].naam}`
+      naam: t.soort === 'missie' ? `🚀 Missietoets ${BT.MISSIES[t.planeet - MISSIE_BASIS].naam}`
+        : t.soort === 'ster' ? `⭐ Herhalingsster na ${PLANETEN[t.planeet].naam}`
         : t.soort === 'dagstart' ? `🌅 Dagstart-herhaling (t/m ${PLANETEN[t.planeet].naam})` : PLANETEN[t.planeet].naam }));
   const sterren = (await db.get('SELECT COUNT(*) AS n FROM sterren WHERE leerling_id = ?', l.id)).n;
+  const bt = opBlobtopia(l) ? await blobtopiaStatus(l) : null;
   return {
     leerling: { id: l.id, naam: l.naam, gebruikersnaam: l.gebruikersnaam, wachtwoord: l.wachtwoord, planeet: l.planeet, herhaling: l.herhaling, munten: l.munten,
-      oefen_min: Math.round(l.oefen_sec / 60), laatst_actief: l.laatst_actief, blob: blobVan(l), groep_id: l.groep_id, sterren },
+      oefen_min: Math.round(l.oefen_sec / 60), laatst_actief: l.laatst_actief, blob: blobVan(l), groep_id: l.groep_id, sterren, missie: l.missie },
+    blobtopia: bt && { thuis: bt.thuis, missies: bt.missies.map(m => ({ naam: m.naam, titel: m.titel, gedaan: m.gedaan, totaal: m.totaal, status: m.status })),
+      voorwerpen: bt.thuis.voorwerpen.map(id => BT.VOORWERPEN.find(x => x.id === id)) },
     perPlaneet, fouten, recent, toetsen
   };
 });
@@ -621,17 +759,18 @@ route('PATCH', '/api/lk/leerlingen/:id', 'leerkracht', async ({ lk, body, params
   const l = await mijnLeerling(lk, params.id);
   const naam = body.naam !== undefined ? String(body.naam).trim().slice(0, 40) || l.naam : l.naam;
   // stap: 'p3' = op planeet 3, 's2' = bij de herhalingsster na planeet 2
-  let planeet = l.planeet, herhaling = l.herhaling;
+  let planeet = l.planeet, herhaling = l.herhaling, missie = l.missie;
   if (body.stap !== undefined) {
-    const m = /^([ps])(\d+)$/.exec(String(body.stap));
+    const m = /^([psm])(\d+)$/.exec(String(body.stap));
     const n = m ? Number(m[2]) : -1;
     if (m && m[1] === 'p' && n >= 0 && n <= PLANETEN.length) { planeet = n; herhaling = null; }
     else if (m && m[1] === 's' && n >= 0 && n < PLANETEN.length - 1) { planeet = n + 1; herhaling = n; }
+    else if (m && m[1] === 'm' && n >= 0 && n <= BT.MISSIES.length) { planeet = PLANETEN.length; herhaling = null; missie = n; }
     else throw new Fout(400, 'Ongeldige planeet');
   }
   let groep = l.groep_id;
   if (body.groep_id !== undefined) groep = (await mijnGroep(lk, body.groep_id)).id;
-  await db.run('UPDATE leerlingen SET naam = ?, planeet = ?, herhaling = ?, groep_id = ? WHERE id = ?', naam, planeet, herhaling, groep, l.id);
+  await db.run('UPDATE leerlingen SET naam = ?, planeet = ?, herhaling = ?, missie = ?, groep_id = ? WHERE id = ?', naam, planeet, herhaling, missie, groep, l.id);
   return { ok: true };
 });
 route('POST', '/api/lk/leerlingen/:id/nieuw-wachtwoord', 'leerkracht', async ({ lk, params }) => {
@@ -743,13 +882,19 @@ route('GET', '/api/stem/:sleutel', 'leerling', async ({ l, params }) => {
 route('GET', '/api/lk/netwerk', 'leerkracht', async () => ({ links: netwerkLinks() }));
 
 route('GET', '/api/lk/leerdoelen', 'leerkracht', async () => ({
-  planeten: PLANETEN.map((p, i) => ({ ...p, vragen: PER_PLANEET[i] }))
+  planeten: PLANETEN.map((p, i) => ({ ...p, vragen: PER_PLANEET[i] })),
+  missies: BT.MISSIES.map((m, i) => ({ ...m, vragen: PER_MISSIE[i] }))
 }));
 
 // ---------- server ----------
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
 
 function statisch(req, res, pad) {
+  if (pad === '/blobtopia.js') { // dezelfde gegevens als de server, voor de browser
+    const { MISSIES, VOORWERPEN, HUISDIEREN, DIERKLEUREN, PLANEETKLEUREN, HUIS, STANDAARD_HUIS, NAAM, AFKORTINGEN } = BT;
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return res.end('window.BLOBTOPIA = ' + JSON.stringify({ NAAM, AFKORTINGEN, MISSIES, VOORWERPEN, HUISDIEREN, DIERKLEUREN, PLANEETKLEUREN, HUIS, STANDAARD_HUIS }) + ';');
+  }
   let bestand = path.normalize(path.join(PUBLIC, pad === '/' ? 'index.html' : pad));
   if (!bestand.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
   if (!fs.existsSync(bestand) || fs.statSync(bestand).isDirectory()) bestand = path.join(PUBLIC, 'index.html');

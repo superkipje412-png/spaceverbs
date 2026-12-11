@@ -456,4 +456,8 @@ if (require.main === module) {
   console.log(`✔ ${vragen.length} vragen geschreven naar data/vragen.json`, tel);
 }
 
-module.exports = { bouw, ALLE };
+// Ook gebruikt door scripts/maak-missies.js (de Sterrenmissies op Blobtopia)
+module.exports = {
+  bouw, ALLE, ZWAK, STERK, Z, S, heeft, ond, IK, JIJ, HIJ, MV, GROEP, NU, TOEN, cap, zin, GAT, hulp, nuBijw, toenBijw,
+  uitlegStam, uitlegStamT, kofschipLetter, KOF, uitlegOvt, uitlegVd, varianten, rng, schud, kies
+};

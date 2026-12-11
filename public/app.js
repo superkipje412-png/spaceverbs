@@ -1,7 +1,8 @@
 // SpaceVerbs — de app in de browser (leerling + leerkracht)
 const app = document.getElementById('app');
 const modalEl = document.getElementById('modal');
-const { planeetSVG, blobSVG, alienSVG, sterrenbeeldSVG, herhalingsSterSVG, munt, raketSVG } = window.Art;
+const { planeetSVG, blobSVG, alienSVG, sterrenbeeldSVG, herhalingsSterSVG, munt, raketSVG, huisSVG, blobtopiaSVG } = window.Art;
+const BT = window.BLOBTOPIA;
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -83,6 +84,13 @@ async function route() {
     if (!IK.rol) return schermLogin();
     if (IK.rol === 'leerling') {
       if (delen[0] === 'planeet') return schermPlaneet(Number(delen[1]));
+      if (delen[0] === 'kaart') return schermKaart(true);
+      if (delen[0] === 'doel') return schermDoel();
+      if (delen[0] === 'missie') return schermMissie(Number(delen[1]));
+      if (delen[0] === 'oefenen-missie') return schermOefenen(Number(delen[1]), false, false, true);
+      if (delen[0] === 'missie-toets') return schermToets(Number(delen[1]), false, true);
+      if (delen[0] === 'huisdier') return schermHuisdier();
+      if (delen[0] === 'huis') return schermHuis();
       if (delen[0] === 'oefenen') return schermOefenen(Number(delen[1]));
       if (delen[0] === 'toets') return schermToets(Number(delen[1]));
       if (delen[0] === 'ster') return schermSter(Number(delen[1]));
@@ -198,9 +206,11 @@ function eersteStapBanner(st) {
     <span class="knop geel">Start →</span></a>`;
 }
 
-async function schermKaart() {
+async function schermKaart(alsKaart = false) {
   const st = await api('GET', '/api/status');
   if (!st.leerling.blob) return ga('/blob');
+  // Alle planeten gehaald? Dan woon je op Blobtopia en kom je daar direct terecht.
+  if (st.blobtopia && !alsKaart) return st.blobtopia.thuis.kleur ? schermBlobtopia(st) : schermAankomst(st);
   // Bij het begin van de dag één keer automatisch naar de eerste stap sturen
   const sleutel = 'sv-stap-' + st.leerling.id + '-' + st.eerste_stap + '-' + new Date().toDateString();
   let alGestuurd = false;
@@ -250,6 +260,7 @@ async function schermKaart() {
       </a>
     </div>
     ${eersteStapBanner(st)}
+    ${st.blobtopia ? `<a class="paneel stap-banner" href="#/"><span class="stap-ico">🏝️</span><span><b>Terug naar ${BT.NAAM}</b><br><small class="zacht">Je eigen planeet wacht op je!</small></span><span class="knop geel">Vlieg →</span></a>` : ''}
     <div class="reis">
       <svg class="pad" aria-hidden="true"><path stroke="#6366f1" stroke-width="3" stroke-dasharray="8 10" fill="none" opacity=".7"/></svg>
       ${st.planeten.map((p, i) => planeetStop(p, i) + (st.sterren[i] ? sterStop(st.sterren[i]) : '')).join('')}
@@ -352,6 +363,229 @@ async function schermSter(k) {
   koppelKop();
 }
 
+// ================= Blobtopia =================
+const planeetKleur = t => BT.PLANEETKLEUREN.find(k => k.id === t.kleur) || BT.PLANEETKLEUREN[0];
+const voorwerp = id => BT.VOORWERPEN.find(v => v.id === id);
+const missieBol = (m, grootte, slot) => planeetSVG({ naam: m.naam === 'Regenboogring' || m.naam === 'Snoepster' ? 'Saturnus' : '', kleur: m.kleur, kleur2: m.kleur2 }, grootte, slot);
+function planeetScene(st, uitgelicht) {
+  const t = st.blobtopia.thuis;
+  return blobtopiaSVG({ kleur: planeetKleur(t), voorwerpen: t.voorwerpen, huis: t.huis, huisdier: t.huisdier, blob: st.leerling.blob, VOORWERPEN: BT.VOORWERPEN, uitgelicht });
+}
+
+async function schermAankomst(st) {
+  let kleur = BT.PLANEETKLEUREN[0];
+  const teken = () => {
+    const scene = blobtopiaSVG({ kleur, voorwerpen: [], blob: st.leerling.blob, VOORWERPEN: BT.VOORWERPEN });
+    app.innerHTML = kopLeerling(st) + `<div class="wrap">
+      <div class="paneel aankomst">
+        <span class="label geel">Alle 9 planeten veroverd! 🏆</span>
+        <h1>Welkom op je eigen planeet: ${BT.NAAM}! 🏝️</h1>
+        <p style="font-size:1.15rem">Je raket is geland op een lege planeet. Hier ga jij wonen! Vanaf ${BT.NAAM} vlieg je op <b>Sterrenmissies</b>. Voor elke missie die je haalt, krijg je iets nieuws voor je planeet: een huis, een huisdier, een school en nog veel meer.</p>
+        <div class="bt-scene">${scene}</div>
+        <h2>Welke kleur krijgt jouw planeet?</h2>
+        <p class="zacht" style="margin-top:-6px">Kies goed: dit kan maar één keer!</p>
+        <div class="kleurtjes groot">${BT.PLANEETKLEUREN.map(k => `<button style="background:linear-gradient(135deg, ${k.kleur}, ${k.kleur2})" class="${k === kleur ? 'aan' : ''}" data-k="${k.id}" aria-label="${k.naam}" title="${k.naam}"></button>`).join('')}</div>
+        <div class="knoppen"><button class="knop groen groot" id="landen">🏝️ Hier ga ik wonen! (${kleur.naam})</button></div>
+      </div></div>`;
+    koppelKop();
+    app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { kleur = BT.PLANEETKLEUREN.find(k => k.id === b.dataset.k); teken(); });
+    app.querySelector('#landen').onclick = async () => {
+      await api('POST', '/api/thuis/aankomst', { kleur: kleur.id });
+      confetti();
+      await modal(`<h2>Welkom thuis! 🏝️</h2><p>${BT.NAAM} is nu van jou. Kies voor welk voorwerp je als eerste gaat sparen!</p>`, { sluitKnop: '🎯 Kiezen' });
+      ga('/doel');
+    };
+  };
+  confetti();
+  teken();
+}
+
+async function schermBlobtopia(st) {
+  const bt = st.blobtopia, t = bt.thuis;
+  const m = bt.missies[bt.missie];
+  const doel = t.doel && voorwerp(t.doel);
+  const hebHuisdierNodig = t.voorwerpen.includes('huisdier') && !t.huisdier;
+  app.innerHTML = kopLeerling(st) + `<div class="wrap">
+    <div class="rij tussen bt-titel">
+      <div><h1>🏝️ ${BT.NAAM}</h1><p class="zacht" style="margin:0">Welkom thuis, ${esc(st.leerling.naam.split(' ')[0])}! ${t.voorwerpen.length} van de ${BT.VOORWERPEN.length} dingen staan al op je planeet.</p></div>
+      <a class="knop klein grijs" href="#/kaart">🗺️ Oude sterrenkaart</a>
+    </div>
+    ${hebHuisdierNodig ? `<a class="paneel stap-banner" href="#/huisdier"><span class="stap-ico">🐾</span><span><b>Je hebt een huisdier verdiend!</b><br><small class="zacht">Kies welk dier het wordt en geef het een naam.</small></span><span class="knop geel">Kiezen →</span></a>` : ''}
+    <div class="bt-grid">
+      <div class="paneel bt-scene">${planeetScene(st)}
+        <div class="knoppen" style="margin-top:10px">
+          ${t.voorwerpen.includes('huis') ? '<a class="knop klein" href="#/huis">🏠 Huis aanpassen</a>' : ''}
+          <a class="knop klein" href="#/blob">👕 Blob aankleden</a>
+        </div>
+      </div>
+      <div class="paneel bt-missie">
+        ${bt.klaar ? `<h2>Alle Sterrenmissies gehaald! 🏆</h2><p>Je bent een echte werkwoord-legende. Je kunt elke missie nog oefenen.</p>` : `
+          <span class="label">Volgende Sterrenmissie · ${bt.missie + 1} van ${bt.missies.length}</span>
+          <div class="rij" style="margin:8px 0">${missieBol(m, 90)}<div><h2 style="margin:0">${esc(m.naam)}</h2><p class="zacht" style="margin:2px 0 0">${esc(m.titel)}</p></div></div>
+          <div class="balk"><div style="width:${m.gedaan / m.totaal * 100}%"></div></div>
+          <small class="zacht">${m.gedaan} van ${m.totaal} vragen goed</small>
+          <div class="bt-doel ${doel ? '' : 'leeg'}">
+            ${doel ? `<span class="bt-doel-ico">${doel.emoji}</span><div><small class="zacht">Je spaart voor:</small><br><b>${esc(doel.naam)}</b></div><a href="#/doel" class="knop klein grijs">Wijzig</a>`
+              : `<span class="bt-doel-ico">🎯</span><div><b>Waar ga je voor sparen?</b><br><small class="zacht">Kies eerst een doel, dan kun je vertrekken.</small></div>`}
+          </div>
+          ${doel ? `<a class="knop geel groot" href="#/missie/${bt.missie}" style="width:100%">🚀 Vlieg naar ${esc(m.naam)}</a>` : '<a class="knop geel groot" href="#/doel" style="width:100%">🎯 Kies je doel</a>'}
+          ${t.huisdier ? `<p class="zacht" style="text-align:center;margin-bottom:0">🐾 ${esc(t.huisdier.naam)} vliegt met je mee!</p>` : ''}`}
+      </div>
+    </div>
+    <div class="paneel" style="margin-top:18px">
+      <h2>🚀 Jouw Sterrenmissies</h2>
+      <div class="bt-route">${bt.missies.map((x, i) => `${i % 4 === 0 ? `<span class="bt-ronde">Ronde ${i / 4 + 1}</span>` : ''}
+        <a class="bt-stop ${x.status}" ${x.status === 'slot' ? '' : `href="#/missie/${i}"`} title="${esc(x.naam)}: ${esc(x.titel)}">
+          ${missieBol(x, 64, x.status === 'slot')}${x.status === 'klaar' ? '<span class="vinkje">✓</span>' : x.status === 'slot' ? '<span class="slotje">🔒</span>' : ''}
+          <small>${i + 1}. ${esc(x.naam)}</small></a>`).join('')}</div>
+    </div>
+  </div>`;
+  koppelKop();
+}
+
+async function schermDoel() {
+  const st = await api('GET', '/api/status');
+  if (!st.blobtopia) return ga('/');
+  const t = st.blobtopia.thuis;
+  const keuzes = BT.VOORWERPEN.filter(v => !t.voorwerpen.includes(v.id));
+  app.innerHTML = kopLeerling(st) + `<div class="wrap">
+    <a href="#/" class="knop klein grijs">← Terug naar ${BT.NAAM}</a>
+    <div class="paneel" style="margin-top:16px">
+      <h1>🎯 Waar ga je voor sparen?</h1>
+      <p class="zacht">Kies wat je wilt hebben op je planeet. Haal je de volgende Sterrenmissie, dan krijg je het!</p>
+      <div class="doelen">${keuzes.map(v => `<button class="doel-kaart ${t.doel === v.id ? 'aan' : ''}" data-v="${v.id}">
+        <span class="doel-ico">${v.id === 'huis' ? huisSVG(null, 70) : v.emoji}</span><b>${esc(v.naam)}</b><small>${esc(v.uitleg)}</small></button>`).join('')}</div>
+      ${t.voorwerpen.length ? `<p class="zacht" style="margin-top:16px">Al op je planeet: ${t.voorwerpen.map(id => voorwerp(id).emoji).join(' ')}</p>` : ''}
+    </div>
+  </div>`;
+  koppelKop();
+  app.querySelectorAll('[data-v]').forEach(b => b.onclick = async () => {
+    await api('POST', '/api/thuis/doel', { voorwerp: b.dataset.v });
+    const v = voorwerp(b.dataset.v);
+    await modal(`<div style="font-size:4rem">${v.emoji}</div><h2>Je spaart nu voor: ${esc(v.naam)}!</h2><p>Haal de volgende Sterrenmissie, dan staat het op je planeet.</p>`, { sluitKnop: '🚀 Op naar de missie' });
+    ga('/missie/' + st.blobtopia.missie);
+  });
+}
+
+async function schermMissie(n) {
+  const st = await api('GET', '/api/status');
+  const bt = st.blobtopia;
+  const m = bt?.missies[n];
+  if (!m || m.status === 'slot') return ga('/');
+  const t = bt.thuis, doel = t.doel && voorwerp(t.doel);
+  const huidig = m.status === 'huidig';
+  app.innerHTML = kopLeerling(st) + `<div class="wrap">
+    <a href="#/" class="knop klein grijs">← Terug naar ${BT.NAAM}</a>
+    <div class="paneel" style="margin-top:16px">
+      <div class="planeet-kop">
+        <div class="zweef">${missieBol(m, 170)}</div>
+        <div>
+          <span class="label">Sterrenmissie ${n + 1} · Ronde ${Math.floor(n / 4) + 1}</span>
+          <h1 style="font-size:2.2rem">${esc(m.naam)}: ${esc(m.titel)}</h1>
+          <p style="font-size:1.15rem;margin:0 0 10px"><b>🎯 Doel:</b> ${esc(m.doel)}</p>
+          <div class="balk"><div style="width:${m.gedaan / m.totaal * 100}%"></div></div>
+          <p class="zacht" style="margin:6px 0 0">${m.gedaan} van ${m.totaal} vragen goed${m.status === 'klaar' ? ' · Deze missie heb je gehaald! ✓' : ''}</p>
+        </div>
+      </div>
+      <div class="twee-kol" style="margin-top:18px">
+        <div>
+          <h2>Zo werkt het</h2>
+          <ul class="uitleg-lijst">${m.uitleg.map(u => `<li>${u}</li>`).join('')}</ul>
+        </div>
+        <div>
+          <div class="afkortingen"><h3>Achter elk werkwoord staat de tijd</h3>
+            ${Object.entries(BT.AFKORTINGEN).map(([k, v]) => `<div><b>${k}</b> = ${v}</div>`).join('')}
+            <small class="zacht">Voorbeeld: Gisteren ___ ik naar huis. (lopen, vt) → <b>liep</b></small></div>
+          ${huidig ? `<div class="bt-doel ${doel ? '' : 'leeg'}" style="margin-top:12px">${doel ? `<span class="bt-doel-ico">${doel.emoji}</span><div><small class="zacht">Beloning van deze missie:</small><br><b>${esc(doel.naam)}</b></div>` : `<span class="bt-doel-ico">🎯</span><div><b>Kies eerst waarvoor je spaart!</b></div><a href="#/doel" class="knop klein geel">Kiezen</a>`}</div>` : ''}
+          ${t.huisdier ? `<div class="rij" style="margin-top:12px">${blobSVG(st.leerling.blob, 54)}${alienSVG({ soort: t.huisdier.soort, kleur: t.huisdier.kleur, open: true }, 50)}<span>Jij en <b>${esc(t.huisdier.naam)}</b> vliegen samen naar ${esc(m.naam)}!</span></div>` : ''}
+        </div>
+      </div>
+      <div class="knoppen">
+        <a class="knop groen groot" href="#/oefenen-missie/${n}">${m.gedaan >= m.totaal ? '🔁 Herhalen' : '🚀 Oefenen (10 vragen)'}</a>
+        ${huidig && m.gedaan >= m.totaal ? (doel ? `<a class="knop geel groot" href="#/missie-toets/${n}">🏁 Doe de missietoets!</a>` : '<a class="knop geel groot" href="#/doel">🎯 Kies eerst je doel</a>') : ''}
+      </div>
+      ${huidig && m.gedaan < m.totaal ? `<p class="zacht">Maak alle ${m.totaal} vragen goed. Dan mag je de missietoets doen. Alle 10 goed? Dan krijg je ${doel ? `<b>${esc(doel.naam)}</b>` : 'je beloning'} voor je planeet!</p>` : ''}
+    </div>
+  </div>`;
+  koppelKop();
+}
+
+async function schermHuisdier() {
+  const st = await api('GET', '/api/status');
+  const t = st.blobtopia?.thuis;
+  if (!t || !t.voorwerpen.includes('huisdier')) return ga('/');
+  if (t.huisdier) {
+    app.innerHTML = kopLeerling(st) + `<div class="wrap"><div class="paneel resultaat">
+      <div class="zweef">${alienSVG({ soort: t.huisdier.soort, kleur: t.huisdier.kleur, open: true }, 160)}</div>
+      <h1>${esc(t.huisdier.naam)}</h1><p>Je huisdier woont op ${BT.NAAM} en vliegt mee op al je missies!</p>
+      <div class="knoppen" style="justify-content:center"><a class="knop geel" href="#/">🏝️ Naar ${BT.NAAM}</a></div></div></div>`;
+    return koppelKop();
+  }
+  const keuze = { soort: BT.HUISDIEREN[0].soort, kleur: BT.DIERKLEUREN[0], naam: '' };
+  const teken = () => {
+    app.innerHTML = kopLeerling(st) + `<div class="wrap"><div class="paneel" style="margin-top:16px">
+      <h1>🐾 Kies je huisdier</h1>
+      <p class="zacht">Je huisdier woont op ${BT.NAAM} en vliegt met je mee op alle Sterrenmissies. Je kiest maar één keer, dus kies goed!</p>
+      <div class="blob-maker">
+        <div style="text-align:center"><div class="zweef">${alienSVG({ soort: keuze.soort, kleur: keuze.kleur, open: true }, 200)}</div><h2>${esc(keuze.naam || '???')}</h2></div>
+        <div>
+          <p class="zacht" style="font-weight:600;margin:0 0 8px">Welk dier?</p>
+          <div class="dier-keuzes">${BT.HUISDIEREN.map(h => `<button class="${keuze.soort === h.soort ? 'aan' : ''}" data-s="${h.soort}">${alienSVG({ soort: h.soort, kleur: keuze.kleur, open: true }, 56)}<small>${h.naam}</small></button>`).join('')}</div>
+          <p class="zacht" style="font-weight:600;margin:14px 0 8px">Kleur</p>
+          <div class="kleurtjes">${BT.DIERKLEUREN.map(k => `<button style="background:${k}" class="${keuze.kleur === k ? 'aan' : ''}" data-k="${k}" aria-label="Kleur"></button>`).join('')}</div>
+          <label class="veld"><span>Naam van je huisdier</span><input id="naam" maxlength="16" value="${esc(keuze.naam)}" placeholder="Bijvoorbeeld: Pluis"></label>
+          <div class="knoppen"><button class="knop groen groot" id="kies">🐾 Dit is mijn huisdier!</button></div>
+        </div>
+      </div></div></div>`;
+    koppelKop();
+    app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { keuze.soort = b.dataset.s; teken(); });
+    app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { keuze.kleur = b.dataset.k; teken(); });
+    const naam = app.querySelector('#naam');
+    naam.oninput = () => { keuze.naam = naam.value; app.querySelector('.blob-maker h2').textContent = naam.value || '???'; };
+    app.querySelector('#kies').onclick = async () => {
+      if (!keuze.naam.trim()) { naam.focus(); return modal('<p>Geef je huisdier eerst een naam!</p>'); }
+      if (!await vraagModal(`<h2>${esc(keuze.naam)} kiezen?</h2><p>Je kunt je huisdier daarna niet meer veranderen.</p>`, 'Ja!', 'Nog even kijken')) return;
+      try { await api('POST', '/api/thuis/huisdier', keuze); } catch (e) { return modal(`<p>${esc(e.message)}</p>`); }
+      confetti();
+      ga('/');
+    };
+  };
+  teken();
+}
+
+async function schermHuis() {
+  const st = await api('GET', '/api/status');
+  const t = st.blobtopia?.thuis;
+  if (!t || !t.voorwerpen.includes('huis')) return ga('/');
+  const h = { ...BT.STANDAARD_HUIS, ...(t.huis || {}) };
+  const rij = (titel, sleutel, opties) => `<p class="zacht" style="font-weight:600;margin:14px 0 8px">${titel}</p>
+    <div class="${typeof opties[0] === 'string' ? 'kleurtjes' : 'keuzes'}">${opties.map(o => typeof o === 'string'
+      ? `<button style="background:${o}" class="${h[sleutel] === o ? 'aan' : ''}" data-${sleutel}="${o}" aria-label="${titel}"></button>`
+      : `<button class="${h[sleutel] === o.id ? 'aan' : ''}" data-${sleutel}="${o.id}">${o.naam}</button>`).join('')}</div>`;
+  const teken = () => {
+    app.innerHTML = kopLeerling(st) + `<div class="wrap"><div class="paneel" style="margin-top:16px">
+      <h1>🏠 Bouw je eigen huis</h1>
+      <p class="zacht">Kies de muren, het dak, de deur en de ramen. Je kunt je huis later altijd weer aanpassen.</p>
+      <div class="blob-maker">
+        <div style="text-align:center" class="huis-voorbeeld">${huisSVG(h, 240)}</div>
+        <div>
+          ${rij('Muren', 'muur', BT.HUIS.muur)}
+          ${rij('Dak', 'dak', BT.HUIS.dak)}
+          ${rij('Kleur van het dak', 'dakkleur', BT.HUIS.dakkleur)}
+          ${rij('Deur', 'deur', BT.HUIS.deur)}
+          ${rij('Ramen', 'ramen', BT.HUIS.ramen)}
+          <label class="rij" style="margin-top:14px"><input type="checkbox" id="schoorsteen" ${h.schoorsteen ? 'checked' : ''}> Schoorsteen</label>
+          <div class="knoppen"><button class="knop groen groot" id="bewaar">🏠 Klaar!</button></div>
+        </div>
+      </div></div></div>`;
+    koppelKop();
+    for (const k of ['muur', 'dak', 'dakkleur', 'deur', 'ramen']) app.querySelectorAll(`[data-${k}]`).forEach(b => b.onclick = () => { h[k] = b.dataset[k]; teken(); });
+    app.querySelector('#schoorsteen').onchange = e => { h.schoorsteen = e.target.checked; teken(); };
+    app.querySelector('#bewaar').onclick = async () => { await api('POST', '/api/thuis/huis', h); confetti(); ga('/'); };
+  };
+  teken();
+}
+
 async function schermPlaneet(i) {
   const st = await api('GET', '/api/status');
   const p = st.planeten[i];
@@ -392,20 +626,24 @@ function zinHTML(v, invoer) {
   const gat = invoer
     ? `<input id="antw" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Vul het werkwoord in">`
     : '<span class="gat">?</span>';
-  return `${esc(voor)}${gat}${esc(na)} <span class="ww">(${esc(v.ww)})</span>`;
+  return `${esc(voor)}${gat}${esc(na)} <span class="ww">(${esc(wwHint(v))})</span>`;
 }
+// Bij missievragen staat de tijd erbij, zoals op de werkbladen: (krijgen, vt). Begint de zin met het gat, dan met hoofdletter.
+const wwHint = v => (v.tijd ? `${v.hoofdletter ? cap(v.ww) : v.ww}, ${v.tijd}` : v.ww);
 
 // ster = oefenen voor een herhalingsster; dagstart = de dagelijkse herhaling (telt als toets, met uitleg na elke vraag)
-async function schermOefenen(i, ster = false, dagstart = false) {
+// missie = een Sterrenmissie op Blobtopia
+async function schermOefenen(i, ster = false, dagstart = false, missie = false) {
   const st = await api('GET', '/api/status');
   if (dagstart) i = st.leerling.planeet;
   let ronde;
   try {
     ronde = dagstart ? await api('POST', '/api/dagstart/start', {})
-      : await api('GET', ster ? '/api/oefenen?ster=' + i : '/api/oefenen?planeet=' + i);
-  } catch (e) { await modal(`<p>${esc(e.message)}</p>`); return ga(st.eerste_stap === 'uitleg' ? '/uitleg/' + st.leerling.planeet : '/'); }
-  const terug = dagstart ? '#/' : ster ? '#/ster/' + i : '#/planeet/' + i;
-  const p = st.planeten[i];
+      : await api('GET', missie ? '/api/oefenen?missie=' + i : ster ? '/api/oefenen?ster=' + i : '/api/oefenen?planeet=' + i);
+  } catch (e) { await modal(`<p>${esc(e.message)}</p>`); return ga(missie ? '/' : st.eerste_stap === 'uitleg' ? '/uitleg/' + st.leerling.planeet : '/'); }
+  const terug = dagstart ? '#/' : missie ? '#/missie/' + i : ster ? '#/ster/' + i : '#/planeet/' + i;
+  const p = missie ? st.blobtopia.missies[i] : st.planeten[i];
+  const huisdier = missie && st.blobtopia.thuis.huisdier;
   let nr = 0, goedAantal = 0, verdiendTotaal = 0, gedaan = p.gedaan, munten = st.leerling.munten, reeks = st.leerling.reeks, dagstartUitslag = null;
   const uitslagen = [];
 
@@ -419,7 +657,7 @@ async function schermOefenen(i, ster = false, dagstart = false) {
           : ster ? `<div style="text-align:center"><b>⭐ Herhalingsster: oefenen</b><small class="zacht" style="display:block">Vragen van alle planeten door elkaar</small></div>` : `<div class="voortgang">
           <div class="balk"><div style="width:${procent}%"></div></div>
           <span class="raketje" style="left:${procent}%">${raketSVG(34)}</span>
-          <small>${p.naam}: ${gedaan} / ${p.totaal} goed</small>
+          <small>${missie ? '🚀 ' : ''}${p.naam}: ${gedaan} / ${p.totaal} goed${huisdier ? ` · 🐾 ${esc(huisdier.naam)} vliegt mee` : ''}</small>
         </div>`}
         <span class="munten">${munt()} <span id="mt">${munten}</span></span>
       </div>
@@ -458,7 +696,7 @@ async function schermOefenen(i, ster = false, dagstart = false) {
         gedaan = r.gedaan;
         app.querySelector('.balk > div').style.width = Math.min(100, gedaan / p.totaal * 100) + '%';
         app.querySelector('.raketje').style.left = Math.min(100, gedaan / p.totaal * 100) + '%';
-        app.querySelector('.voortgang small').textContent = `${p.naam}: ${gedaan} / ${p.totaal} goed`;
+        app.querySelector('.voortgang small').textContent = `${missie ? '🚀 ' : ''}${p.naam}: ${gedaan} / ${p.totaal} goed${huisdier ? ` · 🐾 ${huisdier.naam} vliegt mee` : ''}`;
       }
       const inp = app.querySelector('#antw');
       if (inp) { inp.disabled = true; inp.classList.add(r.goed ? 'goed' : 'fout'); }
@@ -520,8 +758,8 @@ async function schermOefenen(i, ster = false, dagstart = false) {
       <p class="zacht">${p.naam}: ${gedaan} van ${p.totaal} vragen goed</p>`}
       ${toetsOpen ? '<p style="font-size:1.2rem">🏁 <b>Je hebt alle vragen goed gedaan! Je mag nu de toets doen.</b></p>' : ''}
       <div class="knoppen" style="justify-content:center">
-        <a class="knop grijs" href="#/">🗺️ Naar de kaart</a>
-        ${toetsOpen ? `<a class="knop geel groot" href="#/toets/${i}">🏁 Naar de toets</a>` : ''}
+        <a class="knop grijs" href="#/">${missie ? '🏝️ Naar Blobtopia' : '🗺️ Naar de kaart'}</a>
+        ${toetsOpen ? `<a class="knop geel groot" href="#/${missie ? 'missie-toets' : 'toets'}/${i}">🏁 Naar de ${missie ? 'missietoets' : 'toets'}</a>` : ''}
         ${sterOpen ? `<a class="knop geel groot" href="#/ster-toets/${i}">⭐ Haal de herhalingsster</a>` : ''}
         <button class="knop groen groot" id="nog">🔁 Nog een ronde</button>
       </div>
@@ -532,12 +770,15 @@ async function schermOefenen(i, ster = false, dagstart = false) {
   teken();
 }
 
-async function schermToets(i, ster = false) {
+async function schermToets(i, ster = false, missie = false) {
   const st = await api('GET', '/api/status');
-  const p = st.planeten[i];
-  const terug = ster ? '#/ster/' + i : '#/planeet/' + i;
+  const p = missie ? st.blobtopia.missies[i] : st.planeten[i];
+  const terug = missie ? '#/missie/' + i : ster ? '#/ster/' + i : '#/planeet/' + i;
   let toets;
-  try { toets = await api('POST', ster ? '/api/ster/start' : '/api/toets/start', ster ? { ster: i } : { planeet: i }); }
+  try {
+    toets = missie ? await api('POST', '/api/missie/toets/start', { missie: i })
+      : await api('POST', ster ? '/api/ster/start' : '/api/toets/start', ster ? { ster: i } : { planeet: i });
+  }
   catch (e) { await modal(`<p>${esc(e.message)}</p>`); return ga(terug.slice(1)); }
   let nr = 0;
 
@@ -546,7 +787,7 @@ async function schermToets(i, ster = false) {
     app.innerHTML = `
       <div class="oefen-kop wrap">
         <a href="${terug}" class="knop klein grijs" aria-label="Stoppen">✕</a>
-        <div style="text-align:center"><b>${ster ? '⭐ Herhalingsster' : '🏁 Toets ' + p.naam}</b><div class="puntjes">${toets.vragen.map((_, k) => `<i class="${k < nr ? 'klaar' : k === nr ? 'nu' : ''}"></i>`).join('')}</div></div>
+        <div style="text-align:center"><b>${ster ? '⭐ Herhalingsster' : missie ? '🏁 Missietoets ' + p.naam : '🏁 Toets ' + p.naam}</b><div class="puntjes">${toets.vragen.map((_, k) => `<i class="${k < nr ? 'klaar' : k === nr ? 'nu' : ''}"></i>`).join('')}</div></div>
         <span></span>
       </div>
       <div class="wrap"><div class="paneel vraag-kaart">
@@ -583,7 +824,16 @@ async function schermToets(i, ster = false) {
     if (r.gehaald) confetti();
     const blob = { ...st.leerling.blob, accessoires: [...new Set([...(st.leerling.blob?.accessoires || []), ...(r.accessoire ? [r.accessoire.id] : [])])] };
     let kop;
-    if (r.gehaald && ster) {
+    if (r.missie && r.gehaald) {
+      const v = r.voorwerp;
+      kop = `<div class="zweef bt-beloning">${v ? (v.id === 'huis' ? huisSVG(null, 130) : `<span>${v.emoji}</span>`) : '🏆'}</div>
+        <h1>Missie voltooid! 🎉</h1><p class="groot-getal">${r.score} / ${r.totaal}</p>
+        <p style="font-size:1.2rem">Je verdiende <span class="prijs">${r.verdiend} ${munt()}</span>${v ? ` en <b style="color:var(--geel)">${esc(v.naam)}</b> voor je planeet!` : ''}</p>
+        <p>${v?.id === 'huisdier' ? 'Kies nu je huisdier en geef het een naam!' : v?.id === 'huis' ? 'Bouw nu je eigen huis!' : `Ga naar ${BT.NAAM} om het te bekijken en kies waarvoor je nu gaat sparen.`}</p>`;
+    } else if (r.missie) {
+      kop = `<div>${planeetSVG({ naam: '', kleur: p.kleur, kleur2: p.kleur2 }, 120)}</div><h1>Nog niet helemaal… 💫</h1><p class="groot-getal">${r.score} / ${r.totaal}</p>
+        <p>Je moet alle ${r.totaal} vragen goed hebben. Kijk hieronder wat er misging en probeer het nog eens!</p>`;
+    } else if (r.gehaald && ster) {
       kop = `<div class="zweef">${herhalingsSterSVG(150, 'klaar')}</div>
         <h1>Herhalingsster gehaald! ⭐</h1><p class="groot-getal">${r.score} / ${r.totaal}</p>
         <p style="font-size:1.2rem">Je verdiende <span class="prijs">${r.verdiend} ${munt()}</span></p>
@@ -593,7 +843,7 @@ async function schermToets(i, ster = false) {
         <h1>Toets gehaald! 🎉</h1><p class="groot-getal">${r.score} / ${r.totaal}</p>
         <p style="font-size:1.2rem">Je verdiende <span class="prijs">${r.verdiend} ${munt()}</span>
         ${r.accessoire ? `en je blob krijgt iets nieuws: <b style="color:var(--geel)">${esc(r.accessoire.naam)}</b>!` : ''}</p>
-        <p>${r.herhalingsster ? `Op weg naar <b>${volgende.naam}</b> wacht eerst nog de <b>herhalingsster</b> ⭐. Haal je die, dan vlieg je door!` : volgende ? `Je raket vliegt door naar <b>${volgende.naam}</b>! 🚀` : 'Je hebt het hele zonnestelsel veroverd! 🏆'}</p>`;
+        <p>${r.herhalingsster ? `Op weg naar <b>${volgende.naam}</b> wacht eerst nog de <b>herhalingsster</b> ⭐. Haal je die, dan vlieg je door!` : volgende ? `Je raket vliegt door naar <b>${volgende.naam}</b>! 🚀` : `Je hebt het hele zonnestelsel veroverd! 🏆 Je raket vliegt nu naar een nieuwe planeet, waar jij gaat wonen: <b>${BT.NAAM}</b>!`}</p>`;
     } else {
       kop = `<div>${ster ? herhalingsSterSVG(120, 'huidig') : planeetSVG(p, 120)}</div><h1>Nog niet helemaal… 💫</h1><p class="groot-getal">${r.score} / ${r.totaal}</p>
         <p>Je moet ${r.nodig === r.totaal ? `alle ${r.totaal} vragen` : `minstens ${r.nodig} van de ${r.totaal} vragen`} goed hebben. Kijk hieronder wat er misging en probeer het nog eens!</p>`;
@@ -601,14 +851,19 @@ async function schermToets(i, ster = false) {
     app.innerHTML = `<div class="wrap"><div class="paneel resultaat">
       ${kop}
       <div class="nakijk">${r.nakijken.map(n => `<div class="${n.goed ? '' : 'fout'}">
-        ${n.goed ? '✅' : '❌'} ${esc(n.zin.replace('___', n.goed ? (n.hoofdletter ? cap(n.juist) : n.juist) : '…'))} <span class="ww">(${esc(n.ww)})</span>
+        ${n.goed ? '✅' : '❌'} ${esc(n.zin.replace('___', n.goed ? (n.hoofdletter ? cap(n.juist) : n.juist) : '…'))} <span class="ww">(${esc(wwHint(n))})</span>
         ${n.goed ? '' : `<br>Jij schreef: <s>${esc(n.antwoord) || '(niets)'}</s> · Goed is: <b style="color:var(--geel)">${esc(n.juist)}</b><div class="uitleg zacht" style="margin-top:4px">${n.uitleg}</div>`}
       </div>`).join('')}</div>
       <div class="knoppen" style="justify-content:center">
-        <a class="knop grijs" href="#/">🗺️ Naar de kaart</a>
+        ${r.missie ? (r.gehaald
+          ? (r.voorwerp?.id === 'huisdier' ? '<a class="knop geel groot" href="#/huisdier">🐾 Kies je huisdier</a>'
+            : r.voorwerp?.id === 'huis' ? '<a class="knop geel groot" href="#/huis">🏠 Bouw je huis</a>'
+            : `<a class="knop geel groot" href="#/">🏝️ Naar ${BT.NAAM}</a>`)
+          : `<a class="knop grijs" href="#/">🏝️ Naar ${BT.NAAM}</a><a class="knop" href="#/oefenen-missie/${i}">💪 Eerst nog oefenen</a><button class="knop geel" id="opnieuw">🏁 Toets opnieuw</button>`)
+        : r.gehaald && !ster && !volgende ? `<a class="knop geel groot" href="#/">🚀 Vlieg naar ${BT.NAAM}</a>` : `<a class="knop grijs" href="#/">🗺️ Naar de kaart</a>
         ${r.gehaald
           ? (r.herhalingsster ? `<a class="knop geel" href="#/ster/${i}">⭐ Naar de herhalingsster</a>` : '') + (r.accessoire ? '<a class="knop" href="#/blob">👕 Blob aankleden</a>' : '')
-          : `<a class="knop" href="#/${ster ? 'oefenen-ster' : 'oefenen'}/${i}">💪 Eerst nog oefenen</a><button class="knop geel" id="opnieuw">${ster ? '⭐ Opnieuw proberen' : '🏁 Toets opnieuw'}</button>`}
+          : `<a class="knop" href="#/${ster ? 'oefenen-ster' : 'oefenen'}/${i}">💪 Eerst nog oefenen</a><button class="knop geel" id="opnieuw">${ster ? '⭐ Opnieuw proberen' : '🏁 Toets opnieuw'}</button>`}`}
       </div>
     </div></div>`;
     const o = app.querySelector('#opnieuw');
@@ -843,8 +1098,27 @@ function kopLk(actief) {
 }
 function koppelLk() { const u = app.querySelector('#uit'); if (u) u.onclick = e => { e.preventDefault(); loguit(); }; }
 const PLANEETNAMEN = ['Aarde', 'Maan', 'Mars', 'Venus', 'Jupiter', 'Saturnus', 'Uranus', 'Neptunus', 'Pluto'];
-const planeetLabel = (p, h = null) => h !== null && h !== undefined ? `<span class="pill geel">⭐ Herhaling na ${PLANEETNAMEN[h]}</span>`
-  : p >= PLANEETNAMEN.length ? '<span class="pill groen">Alles gehaald 🏆</span>' : `<span class="pill">${p + 1}. ${PLANEETNAMEN[p]}</span>`;
+const planeetLabel = (p, h = null, missie = 0) => h !== null && h !== undefined ? `<span class="pill geel">⭐ Herhaling na ${PLANEETNAMEN[h]}</span>`
+  : p >= PLANEETNAMEN.length ? (missie >= BT.MISSIES.length ? `<span class="pill groen">🏝️ ${BT.NAAM} · alle missies 🏆</span>`
+    : `<span class="pill groen">🏝️ ${BT.NAAM} · missie ${missie + 1}</span>`)
+  : `<span class="pill">${p + 1}. ${PLANEETNAMEN[p]}</span>`;
+// Hoe ver een leerling is, als getal om op te sorteren (herhalingsster telt als halverwege, Blobtopia-missies daarna)
+const voortgangGetal = l => l.planeet >= PLANEETNAMEN.length ? 100 + l.missie + (l.gedaan || 0) / 1000
+  : l.planeet - (l.herhaling !== null && l.herhaling !== undefined ? 0.5 : 0) + (l.gedaan || 0) / 1000;
+const SORTEER = {
+  naam: (a, b) => a.naam.localeCompare(b.naam, 'nl'),
+  planeet: (a, b) => voortgangGetal(a) - voortgangGetal(b),
+  goed: (a, b) => (a.percentage_goed ?? -1) - (b.percentage_goed ?? -1),
+  tijd: (a, b) => a.oefen_min - b.oefen_min,
+  actief: (a, b) => String(a.laatst_actief || '').localeCompare(String(b.laatst_actief || ''))
+};
+function sorteerLeerlingen(lijst) {
+  let s = { op: 'naam', omhoog: true };
+  try { s = JSON.parse(localStorage.getItem('sv-sorteer')) || s; } catch { /* geen opslag */ }
+  const f = SORTEER[s.op] || SORTEER.naam;
+  return { lijst: [...lijst].sort((a, b) => (s.omhoog ? 1 : -1) * (f(a, b) || SORTEER.naam(a, b))), s };
+}
+const sorteerKop = (s, op, tekst) => `<th><button class="sorteer ${s.op === op ? 'aan' : ''}" data-sorteer="${op}" title="Sorteer op ${tekst.toLowerCase()}">${tekst} ${s.op === op ? (s.omhoog ? '▲' : '▼') : '↕'}</button></th>`;
 // De link die leerlingen gebruiken. Draait SpaceVerbs op deze computer (localhost), dan is dat het netwerkadres.
 let leerlingLinkCache = null;
 async function leerlingLink() {
@@ -904,6 +1178,7 @@ async function lkGroepen() {
 async function lkGroep(id, melding = '') {
   const d = await api('GET', '/api/lk/groepen/' + id);
   const g = d.groep;
+  const sortering = sorteerLeerlingen(d.leerlingen);
   app.innerHTML = kopLk('groepen') + `<div class="wrap">
     <div class="rij tussen" style="margin:12px 0">
       <div><a href="#/" class="zacht">← Alle groepen</a><h1>${esc(g.naam)}</h1></div>
@@ -939,13 +1214,13 @@ async function lkGroep(id, melding = '') {
       <div class="rij tussen"><h2>Leerlingen</h2>
         ${d.leerlingen.length ? '<button class="knop klein rood" id="wegKeuze" disabled>🗑️ Verwijder geselecteerde</button>' : ''}</div>
       ${d.leerlingen.length ? `<div class="tabel-wrap"><table>
-        <thead><tr><th class="niet-printen"><input type="checkbox" id="allesKiezen" aria-label="Alle leerlingen selecteren"></th><th>Naam</th><th>Inloggen</th><th>Planeet</th><th>Voortgang</th><th>% goed</th><th>Meeste fouten</th><th>Tijd</th><th>Actief</th><th></th></tr></thead>
-        <tbody>${d.leerlingen.map(l => `<tr>
+        <thead><tr><th class="niet-printen"><input type="checkbox" id="allesKiezen" aria-label="Alle leerlingen selecteren"></th>${sorteerKop(sortering.s, 'naam', 'Naam')}<th>Inloggen</th>${sorteerKop(sortering.s, 'planeet', 'Planeet')}<th>Voortgang</th>${sorteerKop(sortering.s, 'goed', '% goed')}<th>Meeste fouten</th>${sorteerKop(sortering.s, 'tijd', 'Tijd')}${sorteerKop(sortering.s, 'actief', 'Actief')}<th></th></tr></thead>
+        <tbody>${sortering.lijst.map(l => `<tr>
           <td class="niet-printen"><input type="checkbox" class="kies" value="${l.id}" data-naam="${esc(l.naam)}" aria-label="${esc(l.naam)} selecteren"></td>
           <td><a href="#/leerling/${l.id}" style="display:flex;align-items:center;gap:6px;color:inherit;font-weight:600">${blobSVG(l.blob, 32)} ${esc(l.naam)}</a></td>
           <td><span class="code">${esc(l.gebruikersnaam)}</span> <span class="code">${esc(l.wachtwoord)}</span></td>
-          <td>${planeetLabel(l.planeet, l.herhaling)}</td>
-          <td style="min-width:120px">${l.gedaan === null || l.herhaling !== null ? '–' : `<div class="balk"><div style="width:${l.gedaan}%"></div></div><small class="zacht">${l.gedaan}/100</small>`}</td>
+          <td>${planeetLabel(l.planeet, l.herhaling, l.missie)}</td>
+          <td style="min-width:120px">${l.gedaan === null || l.herhaling !== null || l.missie >= BT.MISSIES.length ? '–' : `<div class="balk"><div style="width:${l.gedaan}%"></div></div><small class="zacht">${l.gedaan}/100${l.planeet >= PLANEETNAMEN.length ? ' 🚀' : ''}</small>`}</td>
           <td>${l.percentage_goed === null ? '–' : `<span class="pill ${l.percentage_goed >= 80 ? 'groen' : l.percentage_goed >= 60 ? 'geel' : 'rood'}">${l.percentage_goed}%</span>`}</td>
           <td><small>${esc(l.meeste_fouten || '–')}</small></td>
           <td>${l.oefen_min} min</td>
@@ -977,7 +1252,7 @@ async function lkGroep(id, melding = '') {
       <div class="kaart"><h2>🔍 Welke fouten maakt de groep?</h2>${staven(d.fouten)}</div>
       <div class="kaart"><h2>🧩 Moeilijkste vragen</h2>
         ${d.moeilijk.length ? `<div class="tabel-wrap"><table><thead><tr><th>Zin</th><th>Goed</th><th>Fout</th></tr></thead><tbody>
-        ${d.moeilijk.map(m => `<tr><td>${esc(m.zin)} <small class="zacht">(${esc(m.ww)}) · ${PLANEETNAMEN[m.planeet]}</small></td><td><b>${esc(m.antwoord)}</b></td><td><span class="pill rood">${m.fout}×</span></td></tr>`).join('')}
+        ${d.moeilijk.map(m => `<tr><td>${esc(m.zin)} <small class="zacht">(${esc(wwHint(m))}) · ${esc(m.plek)}</small></td><td><b>${esc(m.antwoord)}</b></td><td><span class="pill rood">${m.fout}×</span></td></tr>`).join('')}
         </tbody></table></div>` : '<p class="zacht">Nog geen gegevens.</p>'}</div>
     </div>
   </div>`;
@@ -987,6 +1262,12 @@ async function lkGroep(id, melding = '') {
     let min = Number(b.dataset.les);
     if (min && d.dierentuin.les_actief) min += Math.max(0, Math.round((new Date(d.dierentuin.les_tot) - Date.now()) / 60000)); // verlengen
     await api('POST', `/api/lk/groepen/${id}/les`, { minuten: min });
+    lkGroep(id);
+  });
+  app.querySelectorAll('[data-sorteer]').forEach(b => b.onclick = () => {
+    const op = b.dataset.sorteer;
+    const nieuw = { op, omhoog: sortering.s.op === op ? !sortering.s.omhoog : true };
+    try { localStorage.setItem('sv-sorteer', JSON.stringify(nieuw)); } catch { /* geen opslag */ }
     lkGroep(id);
   });
   app.querySelector('#toevoegen').onsubmit = async e => {
@@ -1065,7 +1346,7 @@ async function lkLeerling(id, melding = '') {
     </div>
     ${melding}
     <div class="drie" style="margin-bottom:18px">
-      <div class="stat"><span class="zacht">Nu op</span><b>${l.herhaling !== null ? `⭐ Herhalingsster na ${PLANEETNAMEN[l.herhaling]}` : l.planeet >= PLANEETNAMEN.length ? 'Alles gehaald 🏆' : `${l.planeet + 1}. ${PLANEETNAMEN[l.planeet]}`}</b></div>
+      <div class="stat"><span class="zacht">Nu op</span><b>${l.herhaling !== null ? `⭐ Herhalingsster na ${PLANEETNAMEN[l.herhaling]}` : l.planeet >= PLANEETNAMEN.length ? (l.missie >= BT.MISSIES.length ? `🏝️ ${BT.NAAM}: alle missies 🏆` : `🏝️ ${BT.NAAM} · missie ${l.missie + 1}`) : `${l.planeet + 1}. ${PLANEETNAMEN[l.planeet]}`}</b></div>
       <div class="stat"><span class="zacht">Geoefend</span><b>${l.oefen_min} min</b><small class="zacht">laatst actief: ${wanneer(l.laatst_actief)}</small></div>
       <div class="stat"><span class="zacht">Munten / sterren</span><b>${l.munten} 🪙 · ${l.sterren} ⭐</b></div>
     </div>
@@ -1085,9 +1366,17 @@ async function lkLeerling(id, melding = '') {
           </tbody></table>` : '<p class="zacht">Nog geen toetsen gemaakt.</p>'}</div>
       </div>
     </div>
+    ${d.blobtopia ? `<div class="kaart"><h2>🏝️ ${BT.NAAM}</h2>
+      <p style="margin-top:0">${d.blobtopia.voorwerpen.length ? `Op de planeet: ${d.blobtopia.voorwerpen.map(v => `<span class="pill" title="${esc(v.naam)}">${v.emoji} ${esc(v.naam)}</span>`).join(' ')}` : 'Nog niets op de planeet.'}
+      ${d.blobtopia.thuis.doel ? ` · spaart voor: <b>${esc(BT.VOORWERPEN.find(v => v.id === d.blobtopia.thuis.doel)?.naam || '')}</b>` : ''}
+      ${d.blobtopia.thuis.huisdier ? ` · huisdier: <b>${esc(d.blobtopia.thuis.huisdier.naam)}</b>` : ''}</p>
+      <div class="drie">${d.blobtopia.missies.map((m, i) => `<div><div class="rij tussen"><span><b>${i + 1}. ${esc(m.naam)}</b> <small class="zacht">${esc(m.titel)}</small></span>
+        <small>${m.status === 'klaar' ? '<span class="pill groen">gehaald</span>' : m.status === 'huidig' ? '<span class="pill geel">bezig</span>' : ''}</small></div>
+        <div class="balk"><div style="width:${m.gedaan / m.totaal * 100}%"></div></div></div>`).join('')}</div>
+    </div>` : ''}
     <div class="kaart"><h2>✏️ Laatste fouten</h2>
       ${d.recent.length ? `<div class="tabel-wrap"><table><thead><tr><th>Zin</th><th>Antwoord</th><th>Goed is</th><th>Soort fout</th><th>Wanneer</th></tr></thead><tbody>
-      ${d.recent.map(r => `<tr><td>${esc(r.zin)} <small class="zacht">(${esc(r.ww)}) · ${PLANEETNAMEN[r.planeet]}${r.modus === 'toets' ? ' · toets' : ''}</small></td>
+      ${d.recent.map(r => `<tr><td>${esc(r.zin)} <small class="zacht">(${esc(r.vtijd ? `${r.ww}, ${r.vtijd}` : r.ww)}) · ${esc(r.plek)}${r.modus === 'toets' ? ' · toets' : ''}</small></td>
         <td><span class="pill rood">${esc(r.antwoord) || '(leeg)'}</span></td><td><b>${esc(r.juist)}</b></td><td><small>${esc(r.label)}</small></td><td><small>${wanneer(r.tijd)}</small></td></tr>`).join('')}
       </tbody></table></div>` : '<p class="zacht">Nog geen fouten gemaakt.</p>'}
     </div>
@@ -1098,7 +1387,8 @@ async function lkLeerling(id, melding = '') {
         <label class="veld"><span>Planeet (zelf aanpassen)</span><select name="stap">
           ${PLANEETNAMEN.map((n, i) => `<option value="p${i}" ${i === l.planeet && l.herhaling === null ? 'selected' : ''}>${i + 1}. ${n}</option>`
             + (i < PLANEETNAMEN.length - 1 ? `<option value="s${i}" ${l.herhaling === i ? 'selected' : ''}>⭐ Herhalingsster na ${n}</option>` : '')).join('')}
-          <option value="p${PLANEETNAMEN.length}" ${l.planeet >= PLANEETNAMEN.length ? 'selected' : ''}>Alles gehaald</option></select></label>
+          ${BT.MISSIES.map((m, n) => `<option value="m${n}" ${l.planeet >= PLANEETNAMEN.length && l.missie === n ? 'selected' : ''}>🏝️ ${BT.NAAM}: missie ${n + 1} (${m.naam})</option>`).join('')}
+          <option value="m${BT.MISSIES.length}" ${l.planeet >= PLANEETNAMEN.length && l.missie >= BT.MISSIES.length ? 'selected' : ''}>🏝️ ${BT.NAAM}: alle missies gehaald</option></select></label>
         <label class="veld"><span>Groep</span><select name="groep_id">${gr.groepen.map(g => `<option value="${g.id}" ${g.id === l.groep_id ? 'selected' : ''}>${esc(g.naam)}</option>`).join('')}</select></label>
       </div>
       <div class="rij tussen"><button class="knop">Opslaan</button><button type="button" class="knop klein rood" id="weg">Leerling verwijderen</button></div>
@@ -1295,6 +1585,20 @@ async function lkLeerdoelen() {
       <details class="vragen"><summary>Bekijk alle ${p.vragen.length} vragen</summary>
         <div class="tabel-wrap"><table><thead><tr><th>#</th><th>Zin</th><th>Antwoord</th><th>Soort</th><th>Regel</th></tr></thead><tbody>
         ${p.vragen.map((v, k) => `<tr><td>${k + 1}</td><td>${esc(v.zin)} <small class="zacht">(${esc(v.ww)})</small></td><td><b>${esc(v.antwoord)}</b></td>
+          <td>${v.type === 'mk' ? `<span class="pill geel" title="${esc(v.opties.join(' / '))}">meerkeuze</span>` : '<span class="pill">invullen</span>'}</td><td><small>${esc(v.regel)}</small></td></tr>`).join('')}
+        </tbody></table></div>
+      </details>
+    </div>`).join('')}
+    <h1 style="margin-top:28px">🏝️ ${BT.NAAM}: de Sterrenmissies</h1>
+    <p class="zacht">Na Pluto gaan leerlingen wonen op hun eigen planeet ${BT.NAAM}. Vanaf daar vliegen ze op 16 Sterrenmissies in 4 rondes, die steeds moeilijker worden. Werkwoorden komen gemengd voor, met de tijd erbij zoals op de werkbladen: <b>tt</b> = tegenwoordige tijd, <b>vt</b> = verleden tijd, <b>vd</b> = voltooid deelwoord. Per missie: 100 vragen goed, dan een toets van 10 vragen (alles goed). Elke gehaalde missie levert een voorwerp op voor hun planeet. Er is geen uitlegfilm en geen dagstart meer.</p>
+    ${d.missies.map((m, i) => `<div class="kaart">
+      <div class="planeet-kop" style="grid-template-columns:auto 1fr">
+        ${planeetSVG({ naam: '', kleur: m.kleur, kleur2: m.kleur2 }, 80)}
+        <div><span class="pill">Ronde ${Math.floor(i / 4) + 1} · missie ${i + 1}: ${esc(m.naam)}</span><h2 style="margin:6px 0 4px">${esc(m.titel)}</h2><p style="margin:0"><b>Leerdoel:</b> ${esc(m.doel)}</p></div>
+      </div>
+      <details class="vragen"><summary>Bekijk alle ${m.vragen.length} vragen</summary>
+        <div class="tabel-wrap"><table><thead><tr><th>#</th><th>Zin</th><th>Antwoord</th><th>Soort</th><th>Regel</th></tr></thead><tbody>
+        ${m.vragen.map((v, k) => `<tr><td>${k + 1}</td><td>${esc(v.zin)} <small class="zacht">(${esc(wwHint(v))})</small></td><td><b>${esc([v.antwoord, ...(v.ook || [])].join(' / '))}</b></td>
           <td>${v.type === 'mk' ? `<span class="pill geel" title="${esc(v.opties.join(' / '))}">meerkeuze</span>` : '<span class="pill">invullen</span>'}</td><td><small>${esc(v.regel)}</small></td></tr>`).join('')}
         </tbody></table></div>
       </details>

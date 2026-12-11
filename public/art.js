@@ -154,74 +154,180 @@ function raketSVG(grootte = 48) {
 }
 
 // ---------- Blobtopia ----------
-// Een samengesteld huis (muur, dak, deur, ramen, schoorsteen). Ankerpunt: onderkant midden.
+// Een samengesteld huis. viewBox 0 0 140 150, de onderkant (stoep) ligt op y = 150.
 function huisSVG(h, grootte = 140) {
   const H = { muur: '#fef3c7', dak: 'punt', dakkleur: '#dc2626', deur: '#92400e', ramen: 'vierkant', schoorsteen: true, ...(h || {}) };
-  const raam = (x, y) => H.ramen === 'rond' ? `<circle cx="${x + 9}" cy="${y + 9}" r="9" fill="#bae6fd" stroke="#334155" stroke-width="2"/>`
-    : H.ramen === 'boog' ? `<path d="M${x} ${y + 18} V${y + 8} a9 9 0 0 1 18 0 V${y + 18}z" fill="#bae6fd" stroke="#334155" stroke-width="2"/>`
-    : `<rect x="${x}" y="${y}" width="18" height="18" fill="#bae6fd" stroke="#334155" stroke-width="2"/><path d="M${x + 9} ${y} v18 M${x} ${y + 9} h18" stroke="#334155" stroke-width="1.5"/>`;
+  const g = nid();
+  const raam = (x, y) => {
+    const glas = `url(#${g}glas)`;
+    if (H.ramen === 'rond') return `<circle cx="${x + 11}" cy="${y + 11}" r="12.5" fill="#fff"/><circle cx="${x + 11}" cy="${y + 11}" r="10" fill="${glas}"/>
+      <path d="M${x + 11} ${y + 1} v20 M${x + 1} ${y + 11} h20" stroke="#fff" stroke-width="2.2"/><path d="M${x + 4} ${y + 7} q3 -4 8 -5" stroke="#fff" stroke-width="2" fill="none" opacity=".7"/>`;
+    if (H.ramen === 'boog') return `<path d="M${x - 2} ${y + 25} V${y + 9} a13 13 0 0 1 26 0 V${y + 25}z" fill="#fff"/><path d="M${x + 1} ${y + 23} V${y + 10} a10 10 0 0 1 20 0 V${y + 23}z" fill="${glas}"/>
+      <path d="M${x + 11} ${y} v23" stroke="#fff" stroke-width="2.2"/><rect x="${x - 4}" y="${y + 23}" width="30" height="4" rx="2" fill="#a8a29e"/>`;
+    return `<rect x="${x - 2}" y="${y - 2}" width="26" height="26" rx="3" fill="#fff"/><rect x="${x + 1}" y="${y + 1}" width="20" height="20" rx="1.5" fill="${glas}"/>
+      <path d="M${x + 11} ${y + 1} v20 M${x + 1} ${y + 11} h20" stroke="#fff" stroke-width="2.2"/><rect x="${x - 4}" y="${y + 23}" width="30" height="4" rx="2" fill="#a8a29e"/>
+      <path d="M${x + 1} ${y + 1} h8 l-8 9z" fill="#fff" opacity=".35"/>`;
+  };
+  const pannen = (x1, x2, y1, y2) => Array.from({ length: 4 }, (_, i) => {
+    const t = (i + 1) / 5, y = y1 + (y2 - y1) * t;
+    return `<path d="M${70 - (70 - x1) * t} ${y} L${70 + (x2 - 70) * t} ${y}" stroke="#000" stroke-opacity=".18" stroke-width="1.5"/>`;
+  }).join('');
   const dak = {
-    punt: `<path d="M14 62 L70 16 L126 62z" fill="${H.dakkleur}" stroke="#0f172a" stroke-width="2"/>`,
-    plat: `<rect x="16" y="50" width="108" height="14" rx="3" fill="${H.dakkleur}" stroke="#0f172a" stroke-width="2"/>`,
-    koepel: `<path d="M24 62 a46 40 0 0 1 92 0z" fill="${H.dakkleur}" stroke="#0f172a" stroke-width="2"/><circle cx="70" cy="22" r="5" fill="#facc15"/>`,
-    toren: `<path d="M14 62 L70 34 L126 62z" fill="${H.dakkleur}" stroke="#0f172a" stroke-width="2"/><rect x="88" y="14" width="22" height="34" fill="${H.muur}" stroke="#0f172a" stroke-width="2"/><path d="M84 16 L99 -4 L114 16z" fill="${H.dakkleur}" stroke="#0f172a" stroke-width="2"/>`
+    punt: `<path d="M6 66 L70 12 L134 66 Q70 72 6 66z" fill="${H.dakkleur}"/>${pannen(6, 134, 12, 66)}
+      <path d="M6 66 L70 12 L134 66" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M70 12 L134 66 Q102 70 70 70z" fill="#000" opacity=".12"/><circle cx="70" cy="40" r="7" fill="#fff" stroke="#000" stroke-opacity=".2"/><circle cx="70" cy="40" r="4.5" fill="#bae6fd"/>`,
+    plat: `<rect x="12" y="54" width="116" height="12" rx="3" fill="${H.dakkleur}"/><rect x="12" y="54" width="116" height="4" rx="2" fill="#fff" opacity=".3"/>
+      <path d="M16 54 v-12 M124 54 v-12 M16 44 h108" stroke="${H.dakkleur}" stroke-width="3"/>${[30, 48, 66, 84, 102].map(x => `<path d="M${x} 54 v-10" stroke="${H.dakkleur}" stroke-width="2"/>`).join('')}
+      <circle cx="34" cy="38" r="7" fill="#22c55e"/><circle cx="104" cy="38" r="8" fill="#16a34a"/><text x="34" y="42" font-size="9" text-anchor="middle">🌼</text>`,
+    koepel: `<path d="M18 68 a52 50 0 0 1 104 0z" fill="${H.dakkleur}"/>
+      ${[38, 54, 70, 86, 102].map(x => `<path d="M70 18 Q${70 + (x - 70) * 1.2} 40 ${x} 68" stroke="#fff" stroke-opacity=".22" stroke-width="2" fill="none"/>`).join('')}
+      <path d="M18 68 a52 50 0 0 1 104 0" fill="none" stroke="#000" stroke-opacity=".2" stroke-width="3"/><path d="M70 18 v-10" stroke="#78716c" stroke-width="3"/><circle cx="70" cy="7" r="5" fill="#facc15"/>`,
+    toren: `<path d="M8 66 L62 28 L116 66 Q62 72 8 66z" fill="${H.dakkleur}"/>${pannen(8, 116, 28, 66)}
+      <rect x="92" y="22" width="34" height="58" rx="2" fill="url(#${g}muur)"/><rect x="101" y="38" width="16" height="18" rx="8" fill="url(#${g}glas)" stroke="#fff" stroke-width="2.5"/>
+      <path d="M86 24 L109 -2 L132 24z" fill="${H.dakkleur}"/><path d="M109 -2 L132 24 L109 24z" fill="#000" opacity=".15"/>
+      <path d="M109 -2 v-14" stroke="#57534e" stroke-width="2"/><path d="M109 -16 l14 4 l-14 4z" fill="#facc15"/>`
   }[H.dak] || '';
-  const schoorsteen = H.schoorsteen && H.dak !== 'toren' ? `<rect x="92" y="22" width="14" height="30" fill="#78716c" stroke="#0f172a" stroke-width="2"/><circle cx="99" cy="12" r="5" fill="#e5e7eb" opacity=".7"/><circle cx="106" cy="4" r="4" fill="#e5e7eb" opacity=".5"/>` : '';
-  return `<svg viewBox="0 -10 140 150" width="${grootte}" height="${grootte * 150 / 140}" aria-hidden="true">
+  const schoorsteen = H.schoorsteen && H.dak !== 'toren' ? `<g><rect x="94" y="${H.dak === 'plat' ? 24 : 20}" width="16" height="${H.dak === 'plat' ? 30 : 34}" fill="#b45309"/>
+      <path d="M94 30 h16 M94 38 h16 M102 22 v8 M98 30 v8 M106 38 v8" stroke="#7c2d12" stroke-width="1.3" opacity=".6"/>
+      <rect x="91" y="${H.dak === 'plat' ? 20 : 16}" width="22" height="6" rx="2" fill="#78350f"/>
+      <circle class="rook" cx="104" cy="8" r="6" fill="#f1f5f9" opacity=".75"/><circle class="rook r2" cx="112" cy="-2" r="5" fill="#f1f5f9" opacity=".55"/></g>` : '';
+  return `<svg viewBox="-6 -20 152 172" width="${grootte}" height="${grootte * 172 / 152}" aria-hidden="true" overflow="visible">
+    <defs>
+      <linearGradient id="${g}muur" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${H.muur}"/><stop offset="1" stop-color="${H.muur}" stop-opacity=".82"/></linearGradient>
+      <linearGradient id="${g}glas" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fef9c3"/><stop offset="1" stop-color="#fbbf24"/></linearGradient>
+    </defs>
     ${schoorsteen}
-    <rect x="22" y="60" width="96" height="78" fill="${H.muur}" stroke="#0f172a" stroke-width="2"/>
+    <rect x="18" y="62" width="104" height="80" rx="2" fill="url(#${g}muur)"/>
+    <rect x="18" y="62" width="104" height="80" rx="2" fill="none" stroke="#000" stroke-opacity=".12" stroke-width="2"/>
+    <rect x="96" y="62" width="26" height="80" fill="#000" opacity=".06"/>
+    <rect x="14" y="134" width="112" height="10" rx="3" fill="#a8a29e"/><path d="M30 134 v10 M50 134 v10 M70 134 v10 M90 134 v10 M110 134 v10" stroke="#78716c" stroke-width="1" opacity=".6"/>
     ${dak}
-    ${raam(32, 74)}${raam(90, 74)}
-    <rect x="58" y="100" width="24" height="38" rx="3" fill="${H.deur}" stroke="#0f172a" stroke-width="2"/><circle cx="77" cy="120" r="2.5" fill="#facc15"/>
+    ${raam(28, 80)}${raam(90, 80)}
+    <path d="M56 142 V112 a14 14 0 0 1 28 0 V142z" fill="#fff" opacity=".9"/>
+    <path d="M59 142 V113 a11 11 0 0 1 22 0 V142z" fill="${H.deur}"/>
+    <path d="M59 124 h22" stroke="#000" stroke-opacity=".15" stroke-width="2"/><circle cx="64" cy="114" r="3" fill="#bae6fd" opacity=".9"/><circle cx="76" cy="130" r="2.5" fill="#facc15"/>
+    <rect x="52" y="142" width="36" height="6" rx="2" fill="#d6d3d1"/>
+    <g><rect x="22" y="128" width="14" height="10" rx="2" fill="#c2410c"/><circle cx="25" cy="124" r="5" fill="#22c55e"/><circle cx="33" cy="123" r="5" fill="#16a34a"/><circle cx="29" cy="119" r="3.5" fill="#f472b6"/></g>
+    <g><rect x="104" y="128" width="14" height="10" rx="2" fill="#c2410c"/><circle cx="107" cy="124" r="5" fill="#16a34a"/><circle cx="115" cy="123" r="5" fill="#22c55e"/><circle cx="111" cy="119" r="3.5" fill="#facc15"/></g>
   </svg>`;
 }
 
-// De eigen planeet met alles wat het kind verdiend heeft. Coördinaten in een vlak van 800 x 460.
-function blobtopiaSVG({ kleur, voorwerpen = [], huis, huisdier, blob, VOORWERPEN, uitgelicht }) {
+// Een schattig ruimtehuisdier met een hoofdkleur, een tweede kleur en een patroon. viewBox 0 0 100 100.
+function petSVG({ soort = 'kat', kleur = '#f97316', kleur2 = '#fde68a', patroon = 'geen' } = {}, grootte = 100) {
+  const g = nid();
+  const oog = (x, y, r = 7) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 1.12}" fill="#1e1b4b"/><circle cx="${x + r * .35}" cy="${y - r * .4}" r="${r * .38}" fill="#fff"/><circle cx="${x - r * .3}" cy="${y + r * .35}" r="${r * .18}" fill="#fff"/>`;
+  const wangen = (y, a = 26, b = 74) => `<ellipse cx="${a}" cy="${y}" rx="6" ry="3.5" fill="#f472b6" opacity=".55"/><ellipse cx="${b}" cy="${y}" rx="6" ry="3.5" fill="#f472b6" opacity=".55"/>`;
+  const mond = (y) => `<path d="M44 ${y} q3 3.5 6 0 q3 3.5 6 0" stroke="#1e1b4b" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+  // per soort: achter (oren/staart), lijf (vorm die het patroon krijgt), voor (buik, gezicht)
+  const vormen = {
+    kat: { achter: `<path d="M20 40 L22 10 L42 28z M80 40 L78 10 L58 28z" fill="${kleur}"/><path d="M25 32 L26 17 L36 27z M75 32 L74 17 L64 27z" fill="${kleur2}"/><path d="M82 80 q18 -4 12 -26" stroke="${kleur}" stroke-width="8" fill="none" stroke-linecap="round"/>`,
+      lijf: 'M50 24 C76 24 86 40 86 58 C86 82 70 94 50 94 C30 94 14 82 14 58 C14 40 24 24 50 24z',
+      voor: `<ellipse cx="50" cy="78" rx="20" ry="14" fill="${kleur2}"/>${oog(37, 52)}${oog(63, 52)}<path d="M47 61 l3 3 l3 -3z" fill="#f472b6"/>${mond(64)}${wangen(64)}<path d="M18 60 h12 M18 66 h12 M82 60 h-12 M82 66 h-12" stroke="#1e1b4b" stroke-width="1.3" opacity=".5"/>` },
+    beer: { achter: `<circle cx="24" cy="28" r="13" fill="${kleur}"/><circle cx="76" cy="28" r="13" fill="${kleur}"/><circle cx="24" cy="28" r="7" fill="${kleur2}"/><circle cx="76" cy="28" r="7" fill="${kleur2}"/>`,
+      lijf: 'M50 22 C78 22 88 42 88 60 C88 84 70 95 50 95 C30 95 12 84 12 60 C12 42 22 22 50 22z',
+      voor: `<ellipse cx="50" cy="66" rx="16" ry="12" fill="${kleur2}"/>${oog(35, 50, 6)}${oog(65, 50, 6)}<ellipse cx="50" cy="61" rx="5" ry="3.5" fill="#1e1b4b"/>${mond(67)}${wangen(62, 22, 78)}` },
+    haas: { achter: `<ellipse cx="36" cy="16" rx="9" ry="24" fill="${kleur}" transform="rotate(-10 36 16)"/><ellipse cx="64" cy="16" rx="9" ry="24" fill="${kleur}" transform="rotate(10 64 16)"/>
+        <ellipse cx="36" cy="18" rx="4.5" ry="17" fill="${kleur2}" transform="rotate(-10 36 18)"/><ellipse cx="64" cy="18" rx="4.5" ry="17" fill="${kleur2}" transform="rotate(10 64 18)"/><circle cx="84" cy="82" r="9" fill="${kleur2}"/>`,
+      lijf: 'M50 32 C74 32 84 48 84 64 C84 84 70 95 50 95 C30 95 16 84 16 64 C16 48 26 32 50 32z',
+      voor: `${oog(38, 58, 6)}${oog(62, 58, 6)}<ellipse cx="50" cy="67" rx="3.5" ry="2.5" fill="#f472b6"/>${mond(70)}<path d="M47 73 h6 v5 h-6z" fill="#fff"/>${wangen(70, 26, 74)}` },
+    uil: { achter: `<path d="M22 28 L28 10 L40 24z M78 28 L72 10 L60 24z" fill="${kleur}"/><path d="M14 56 q-8 18 6 30 q4 -16 -6 -30z M86 56 q8 18 -6 30 q-4 -16 6 -30z" fill="${kleur2}"/>`,
+      lijf: 'M50 18 C76 18 84 38 84 58 C84 84 68 95 50 95 C32 95 16 84 16 58 C16 38 24 18 50 18z',
+      voor: `<circle cx="36" cy="48" r="13" fill="${kleur2}"/><circle cx="64" cy="48" r="13" fill="${kleur2}"/>${oog(36, 48, 8)}${oog(64, 48, 8)}<path d="M45 58 l5 8 l5 -8z" fill="#f97316"/>
+        <path d="M36 74 q4 4 8 0 M50 80 q4 4 8 0 M56 72 q4 4 8 0" stroke="${kleur2}" stroke-width="2.5" fill="none"/><path d="M40 95 v4 M46 95 v4 M54 95 v4 M60 95 v4" stroke="#f97316" stroke-width="3"/>` },
+    kikker: { achter: `<circle cx="30" cy="34" r="15" fill="${kleur}"/><circle cx="70" cy="34" r="15" fill="${kleur}"/>`,
+      lijf: 'M50 34 C82 34 92 54 92 68 C92 86 72 95 50 95 C28 95 8 86 8 68 C8 54 18 34 50 34z',
+      voor: `<circle cx="30" cy="34" r="10" fill="#fff"/><circle cx="70" cy="34" r="10" fill="#fff"/>${oog(30, 35, 6)}${oog(70, 35, 6)}<ellipse cx="50" cy="80" rx="24" ry="12" fill="${kleur2}"/>
+        <path d="M30 62 q20 14 40 0" stroke="#1e1b4b" stroke-width="2.5" fill="none" stroke-linecap="round"/>${wangen(60, 20, 80)}` },
+    octo: { achter: `${[18, 32, 46, 60, 74].map((x, i) => `<path d="M${x + 4} 66 q${i % 2 ? 8 : -8} 14 ${i % 2 ? -2 : 2} 26 q-2 4 4 2" stroke="${kleur}" stroke-width="9" fill="none" stroke-linecap="round"/>`).join('')}`,
+      lijf: 'M50 12 C78 12 88 34 88 52 C88 66 76 74 50 74 C24 74 12 66 12 52 C12 34 22 12 50 12z',
+      voor: `${oog(38, 48, 7)}${oog(62, 48, 7)}${mond(58)}${wangen(58, 24, 76)}<circle cx="34" cy="26" r="4" fill="${kleur2}"/><circle cx="62" cy="22" r="5" fill="${kleur2}"/><circle cx="74" cy="34" r="3" fill="${kleur2}"/>` },
+    pluis: { achter: `${Array.from({ length: 14 }, (_, i) => { const a = i / 14 * Math.PI * 2; return `<circle cx="${50 + Math.cos(a) * 34}" cy="${58 + Math.sin(a) * 32}" r="11" fill="${kleur}"/>`; }).join('')}<path d="M48 18 q-6 -10 4 -12 q-2 6 6 4 q-4 6 -10 8z" fill="${kleur2}"/>`,
+      lijf: 'M50 24 C74 24 84 40 84 58 C84 78 70 90 50 90 C30 90 16 78 16 58 C16 40 26 24 50 24z',
+      voor: `${oog(38, 54, 8)}${oog(62, 54, 8)}${mond(66)}${wangen(66, 24, 76)}<ellipse cx="38" cy="94" rx="7" ry="4" fill="${kleur2}"/><ellipse cx="62" cy="94" rx="7" ry="4" fill="${kleur2}"/>` },
+    olifant: { achter: `<ellipse cx="18" cy="50" rx="17" ry="20" fill="${kleur}"/><ellipse cx="82" cy="50" rx="17" ry="20" fill="${kleur}"/><ellipse cx="20" cy="50" rx="10" ry="13" fill="${kleur2}"/><ellipse cx="80" cy="50" rx="10" ry="13" fill="${kleur2}"/>`,
+      lijf: 'M50 24 C74 24 80 42 80 58 C80 80 68 94 50 94 C32 94 20 80 20 58 C20 42 26 24 50 24z',
+      voor: `${oog(39, 50, 6)}${oog(61, 50, 6)}<path d="M50 58 Q50 80 62 82" stroke="${kleur}" stroke-width="11" fill="none" stroke-linecap="round"/><path d="M50 60 Q51 76 60 79" stroke="#000" stroke-opacity=".12" stroke-width="3" fill="none"/>${wangen(62, 30, 70)}
+        <path d="M38 64 q-4 6 0 10 M62 64 q2 2 2 4" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>` }
+  };
+  const v = vormen[soort] || vormen.kat;
+  const patronen = {
+    stippen: [[30, 40, 6], [62, 34, 5], [74, 62, 7], [24, 70, 5], [52, 86, 5], [40, 30, 3]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${kleur2}" opacity=".85"/>`).join(''),
+    strepen: [20, 34, 66, 80].map(x => `<path d="M${x} 10 q${x < 50 ? 6 : -6} 45 0 90" stroke="${kleur2}" stroke-width="5" fill="none" opacity=".75"/>`).join(''),
+    sterren: [[28, 38], [70, 34], [78, 68], [24, 72]].map(([x, y]) => `<path d="M${x} ${y - 6} l1.8 4 4.4 .5 -3.3 3 1 4.3 -3.9 -2.3 -3.9 2.3 1 -4.3 -3.3 -3 4.4 -.5z" fill="${kleur2}"/>`).join('')
+  };
+  return `<svg viewBox="0 0 100 100" width="${grootte}" height="${grootte}" aria-hidden="true" overflow="visible">
+    <defs><clipPath id="${g}"><path d="${v.lijf}"/></clipPath>
+      <radialGradient id="${g}l" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".15"/></radialGradient></defs>
+    ${v.achter}
+    <path d="${v.lijf}" fill="${kleur}"/>
+    <g clip-path="url(#${g})">${patronen[patroon] || ''}<path d="${v.lijf}" fill="url(#${g}l)"/></g>
+    ${v.voor}
+  </svg>`;
+}
+
+// De eigen planeet, rond en zwevend in de ruimte. Alles wat het kind verdiend heeft, staat rondom op de planeet.
+// Elk voorwerp heeft een vaste hoek (0 = bovenop, met de klok mee). viewBox 0 0 640 640.
+const BT_HOEK = { tuin: 42, vlag: 64, kasteel: 86, sterrenwacht: 108, vijver: 130, snoepwinkel: 152, reuzenrad: 174, moestuin: 196,
+  hut: 218, vulkaan: 240, toren: 262, school: 284, boom: 306, huis: -34 };
+function blobtopiaSVG({ kleur, voorwerpen = [], huis, huisdier, blob, uitgelicht }) {
   const k1 = kleur?.kleur || '#a855f7', k2 = kleur?.kleur2 || '#581c87';
   const g = nid();
-  const R = 620, cx = 400, cy = 870;
-  const opp = x => cy - Math.sqrt(R * R - (x - cx) ** 2); // hoogte van de grond op plek x
+  const CX = 320, CY = 330, R = 158;
   const heb = new Set(voorwerpen);
-  const stuk = id => VOORWERPEN.find(v => v.id === id);
-  const plaats = (id, inhoud, breed, extra = '') => {
-    const v = stuk(id), rij = v.plek.rij;
-    const s = rij === 1 ? 1.15 : 0.8;
-    const y = v.plek.lucht ?? (opp(v.plek.x) + (rij === 1 ? 70 : 4));
-    return `<g class="bt-ding ${uitgelicht === id ? 'nieuw' : ''}" transform="translate(${v.plek.x} ${y}) scale(${s})">${extra}${inhoud(breed)}</g>`;
+  const opPlaneet = (hoek, inhoud, id) => `<g transform="translate(${CX} ${CY}) rotate(${hoek}) translate(0 ${-R + 3})"><g class="bt-ding ${uitgelicht === id ? 'nieuw' : ''}">
+    <ellipse cx="0" cy="1" rx="22" ry="5" fill="#000" opacity=".22"/>${inhoud}</g></g>`;
+  const emoji = (e, grootte = 50) => `<text x="0" y="-3" text-anchor="middle" font-size="${grootte}">${e}</text>`;
+  const tekening = {
+    huis: () => `<g transform="translate(-43 -97) scale(.565)">${huisSVG(huis, 152)}</g>`,
+    vijver: () => `<ellipse cx="0" cy="-4" rx="30" ry="9" fill="#38bdf8" stroke="#0ea5e9" stroke-width="2"/><ellipse cx="-8" cy="-6" rx="10" ry="2.5" fill="#fff" opacity=".5"/><text x="8" y="-6" font-size="18" text-anchor="middle">🦆</text>`,
+    tuin: () => `<text x="-15" y="-2" font-size="22" text-anchor="middle">🌷</text><text x="2" y="-6" font-size="26" text-anchor="middle">🌻</text><text x="18" y="-2" font-size="22" text-anchor="middle">🌼</text>`,
+    moestuin: () => `<rect x="-24" y="-8" width="48" height="9" rx="3" fill="#78350f"/><text x="-10" y="-6" font-size="20" text-anchor="middle">🥕</text><text x="10" y="-6" font-size="20" text-anchor="middle">🥬</text>`
   };
-  const emoji = (e, grootte = 64) => () => `<text x="0" y="0" text-anchor="middle" font-size="${grootte}" dominant-baseline="auto">${e}</text>`;
-  const sterren = Array.from({ length: 40 }, (_, i) => `<circle cx="${(i * 137) % 800}" cy="${(i * 53) % 260}" r="${i % 3 ? 1 : 1.8}" fill="#fff" opacity="${0.3 + (i % 5) / 8}"/>`).join('');
-  const lagen = { lucht: [], achter: [], voor: [] };
-  for (const v of VOORWERPEN) {
-    if (!heb.has(v.id) || v.id === 'huisdier') continue;
-    let tekening;
-    if (v.id === 'huis') tekening = plaats('huis', () => `<g transform="translate(-70 -150)">${huisSVG(huis, 140)}</g>`);
-    else if (v.id === 'vijver') tekening = plaats('vijver', () => `<ellipse cx="0" cy="-8" rx="62" ry="16" fill="#38bdf8" stroke="#0ea5e9" stroke-width="3"/><text x="10" y="-12" font-size="30" text-anchor="middle">🦆</text>`);
-    else if (v.id === 'tuin') tekening = plaats('tuin', () => `<text x="-30" y="0" font-size="34" text-anchor="middle">🌷</text><text x="0" y="-6" font-size="40" text-anchor="middle">🌻</text><text x="32" y="0" font-size="34" text-anchor="middle">🌼</text>`);
-    else if (v.id === 'moestuin') tekening = plaats('moestuin', () => `<rect x="-44" y="-12" width="88" height="14" rx="4" fill="#78350f"/><text x="-22" y="-8" font-size="30" text-anchor="middle">🥕</text><text x="14" y="-8" font-size="30" text-anchor="middle">🥬</text>`);
-    else if (v.id === 'regenboog') tekening = plaats('regenboog', () => `<text x="0" y="0" font-size="110" text-anchor="middle">🌈</text>`);
-    else tekening = plaats(v.id, emoji(v.emoji, v.plek.lucht ? 70 : 74));
-    (v.plek.lucht ? lagen.lucht : v.plek.rij === 1 ? lagen.voor : lagen.achter).push(tekening);
-  }
-  // de blob staat in het midden, het huisdier ernaast
-  const blobY = opp(400) + 70;
-  const dier = huisdier ? `<g class="bt-dier" transform="translate(438 ${blobY - 62})"><svg width="64" height="64" viewBox="0 0 100 100" overflow="visible">${alienSVG({ soort: huisdier.soort, kleur: huisdier.kleur, open: true }, 100).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>
-    <text x="32" y="80" text-anchor="middle" font-size="15" font-weight="700" fill="#fff" stroke="#0b1026" stroke-width="3" paint-order="stroke">${String(huisdier.naam).replace(/[<>&"]/g, '')}</text></g>` : '';
-  return `<svg viewBox="0 0 800 460" class="blobtopia" role="img" aria-label="Jouw planeet">
-    <defs><radialGradient id="${g}" cx="50%" cy="20%" r="70%"><stop offset="0" stop-color="${k1}"/><stop offset="1" stop-color="${k2}"/></radialGradient>
-      <linearGradient id="${g}l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1026"/><stop offset="1" stop-color="#1e1b4b"/></linearGradient></defs>
-    <rect width="800" height="460" fill="url(#${g}l)"/>${sterren}
-    ${lagen.lucht.join('')}
-    <circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#${g})"/>
-    <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="6"/>
-    <ellipse cx="200" cy="420" rx="40" ry="10" fill="#000" opacity=".12"/><ellipse cx="610" cy="440" rx="55" ry="12" fill="#000" opacity=".1"/>
-    ${lagen.achter.join('')}
-    <g transform="translate(345 ${blobY - 112})"><svg width="110" height="110" viewBox="0 0 100 100" overflow="visible">${blobSVG(blob, 100).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg></g>
-    ${dier}
-    ${lagen.voor.join('')}
+  const sterren = Array.from({ length: 70 }, (_, i) => {
+    const x = (i * 97 + 31) % 640, y = (i * 61 + 17) % 640;
+    return `<circle class="${i % 4 === 0 ? 'bt-twinkel' : ''}" style="animation-delay:${(i % 7) * .6}s" cx="${x}" cy="${y}" r="${i % 5 === 0 ? 1.8 : 1}" fill="#fff" opacity="${0.35 + (i % 5) / 9}"/>`;
+  }).join('');
+  const oppervlak = Object.entries(BT_HOEK).filter(([id]) => heb.has(id))
+    .map(([id, hoek]) => opPlaneet(hoek, tekening[id] ? tekening[id]() : emoji(window.BLOBTOPIA ? window.BLOBTOPIA.VOORWERPEN.find(v => v.id === id).emoji : '⭐'), id)).join('');
+  // de blob staat bovenop, het huisdier ernaast
+  const blobje = opPlaneet(0, `<g transform="translate(-36 -70)"><svg width="72" height="72" viewBox="0 0 100 100" overflow="visible">${blobSVG(blob, 100).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg></g>`, 'blob');
+  const dier = huisdier ? opPlaneet(22, `<g transform="translate(-22 -44)">${petSVG(huisdier, 44)}</g>
+    <text x="0" y="-50" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" stroke="#0b1026" stroke-width="3" paint-order="stroke">${String(huisdier.naam).replace(/[<>&"]/g, '')}</text>`, 'huisdier') : '';
+  // in de ruimte: een eigen maan die rond de planeet draait, een ufo en een regenboog om de planeet
+  const regenboog = heb.has('regenboog') ? `<g class="${uitgelicht === 'regenboog' ? 'bt-ding nieuw' : ''}" fill="none" stroke-linecap="round" opacity=".85">
+    ${['#ef4444', '#f97316', '#facc15', '#22c55e', '#3b82f6', '#a855f7'].map((c, i) => { const r = R + 92 - i * 7; const a1 = -78 * Math.PI / 180, a2 = -12 * Math.PI / 180;
+      return `<path d="M${CX + r * Math.cos(a1)} ${CY + r * Math.sin(a1)} A${r} ${r} 0 0 1 ${CX + r * Math.cos(a2)} ${CY + r * Math.sin(a2)}" stroke="${c}" stroke-width="7"/>`; }).join('')}</g>` : '';
+  const maan = heb.has('maan') ? `<g class="bt-baan" style="transform-origin:${CX}px ${CY}px"><g transform="translate(${CX + R + 92} ${CY})">
+    <circle r="22" fill="#e5e7eb"/><circle r="22" fill="url(#${g}m)"/><circle cx="-7" cy="-5" r="5" fill="#cbd5e1"/><circle cx="8" cy="7" r="4" fill="#cbd5e1"/></g></g>` : '';
+  const ufo = heb.has('ufo') ? `<g class="bt-zweef ${uitgelicht === 'ufo' ? 'bt-ding nieuw' : ''}" transform="translate(${CX - 215} ${CY - 200})"><text font-size="54" text-anchor="middle">🛸</text></g>` : '';
+  return `<svg viewBox="0 0 640 640" class="blobtopia" role="img" aria-label="Jouw planeet Blobtopia">
+    <defs>
+      <radialGradient id="${g}r" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#1e1b4b"/><stop offset="1" stop-color="#05061a"/></radialGradient>
+      <radialGradient id="${g}p" cx="36%" cy="30%" r="80%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".18" stop-color="${k1}"/><stop offset=".75" stop-color="${k2}"/><stop offset="1" stop-color="#0b1026"/></radialGradient>
+      <radialGradient id="${g}g" cx="50%" cy="50%" r="50%"><stop offset=".78" stop-color="${k1}" stop-opacity=".45"/><stop offset="1" stop-color="${k1}" stop-opacity="0"/></radialGradient>
+      <radialGradient id="${g}m" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#64748b" stop-opacity=".6"/></radialGradient>
+      <radialGradient id="${g}n" cx="70%" cy="25%" r="60%"><stop offset="0" stop-color="${k1}" stop-opacity=".22"/><stop offset="1" stop-color="${k1}" stop-opacity="0"/></radialGradient>
+      <clipPath id="${g}c"><circle cx="${CX}" cy="${CY}" r="${R}"/></clipPath>
+    </defs>
+    <rect width="640" height="640" fill="url(#${g}r)"/><rect width="640" height="640" fill="url(#${g}n)"/>${sterren}
+    <circle cx="560" cy="560" r="26" fill="#f472b6" opacity=".5"/><circle cx="552" cy="552" r="7" fill="#fff" opacity=".25"/><circle cx="600" cy="60" r="10" fill="#38bdf8" opacity=".4"/>
+    ${regenboog}
+    <g class="bt-planeet">
+      <circle cx="${CX}" cy="${CY}" r="${R + 34}" fill="url(#${g}g)"/>
+      <circle cx="${CX}" cy="${CY}" r="${R}" fill="url(#${g}p)"/>
+      <g clip-path="url(#${g}c)">
+        <path d="M${CX - 120} ${CY - 40} q40 -50 90 -20 q30 30 -10 50 q-40 10 -30 50 q-40 20 -60 -20 q-10 -40 10 -60z" fill="${k2}" opacity=".28"/>
+        <path d="M${CX + 40} ${CY + 30} q60 -30 100 10 q10 50 -40 70 q-60 0 -60 -80z" fill="${k2}" opacity=".3"/>
+        <circle cx="${CX + 60}" cy="${CY - 70}" r="16" fill="#000" opacity=".12"/><circle cx="${CX + 64}" cy="${CY - 73}" r="12" fill="#fff" opacity=".08"/>
+        <circle cx="${CX - 40}" cy="${CY + 90}" r="22" fill="#000" opacity=".12"/><circle cx="${CX + 110}" cy="${CY + 80}" r="9" fill="#000" opacity=".12"/>
+        <circle cx="${CX + 80}" cy="${CY + 80}" r="${R}" fill="#000" opacity=".16"/>
+      </g>
+      <circle cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>
+      ${oppervlak}${dier}${blobje}
+    </g>
+    ${maan}${ufo}
   </svg>`;
 }
 
-window.Art = { planeetSVG, blobSVG, alienSVG, sterrenbeeldSVG, herhalingsSterSVG, munt, raketSVG, huisSVG, blobtopiaSVG };
+window.Art = { planeetSVG, blobSVG, alienSVG, sterrenbeeldSVG, herhalingsSterSVG, munt, raketSVG, huisSVG, petSVG, blobtopiaSVG };
 })();

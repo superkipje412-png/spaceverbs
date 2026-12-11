@@ -437,16 +437,22 @@ route('POST', '/api/thuis/doel', 'leerling', async ({ l, body }) => {
   await bewaarThuis(l, t);
   return { ok: true };
 });
-// Het huisdier: soort, kleur en naam kies je één keer
+// Het huisdier: soort en naam kies je één keer; de kleuren en het patroon mag je later nog aanpassen
 route('POST', '/api/thuis/huisdier', 'leerling', async ({ l, body }) => {
   const t = thuisVan(l);
   if (!t.voorwerpen.includes('huisdier')) throw new Fout(400, 'Verdien eerst een huisdier met een missie!');
-  if (t.huisdier) throw new Fout(400, 'Je hebt al een huisdier gekozen.');
-  const soort = BT.HUISDIEREN.find(h => h.soort === body.soort);
   const kleur = BT.DIERKLEUREN.includes(body.kleur) ? body.kleur : BT.DIERKLEUREN[0];
+  const kleur2 = BT.DIERKLEUREN.includes(body.kleur2) ? body.kleur2 : BT.DIERKLEUREN[11];
+  const patroon = BT.DIERPATRONEN.some(p => p.id === body.patroon) ? body.patroon : 'geen';
+  if (t.huisdier) {
+    t.huisdier = { ...t.huisdier, kleur, kleur2, patroon };
+    await bewaarThuis(l, t);
+    return { ok: true };
+  }
+  const soort = BT.HUISDIEREN.find(h => h.soort === body.soort);
   const naam = String(body.naam || '').trim().slice(0, 16);
   if (!soort || !naam) throw new Fout(400, 'Kies een huisdier en geef het een naam.');
-  t.huisdier = { soort: soort.soort, kleur, naam };
+  t.huisdier = { soort: soort.soort, kleur, kleur2, patroon, naam };
   await bewaarThuis(l, t);
   return { ok: true };
 });
@@ -891,9 +897,9 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 
 function statisch(req, res, pad) {
   if (pad === '/blobtopia.js') { // dezelfde gegevens als de server, voor de browser
-    const { MISSIES, VOORWERPEN, HUISDIEREN, DIERKLEUREN, PLANEETKLEUREN, HUIS, STANDAARD_HUIS, NAAM, AFKORTINGEN } = BT;
+    const { MISSIES, VOORWERPEN, HUISDIEREN, DIERKLEUREN, DIERPATRONEN, PLANEETKLEUREN, HUIS, STANDAARD_HUIS, NAAM, AFKORTINGEN } = BT;
     res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
-    return res.end('window.BLOBTOPIA = ' + JSON.stringify({ NAAM, AFKORTINGEN, MISSIES, VOORWERPEN, HUISDIEREN, DIERKLEUREN, PLANEETKLEUREN, HUIS, STANDAARD_HUIS }) + ';');
+    return res.end('window.BLOBTOPIA = ' + JSON.stringify({ NAAM, AFKORTINGEN, MISSIES, VOORWERPEN, HUISDIEREN, DIERKLEUREN, DIERPATRONEN, PLANEETKLEUREN, HUIS, STANDAARD_HUIS }) + ';');
   }
   let bestand = path.normalize(path.join(PUBLIC, pad === '/' ? 'index.html' : pad));
   if (!bestand.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }

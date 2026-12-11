@@ -1,7 +1,7 @@
 // SpaceVerbs — de app in de browser (leerling + leerkracht)
 const app = document.getElementById('app');
 const modalEl = document.getElementById('modal');
-const { planeetSVG, blobSVG, alienSVG, sterrenbeeldSVG, herhalingsSterSVG, munt, raketSVG, huisSVG, blobtopiaSVG } = window.Art;
+const { planeetSVG, blobSVG, alienSVG, sterrenbeeldSVG, herhalingsSterSVG, munt, raketSVG, huisSVG, petSVG, blobtopiaSVG } = window.Art;
 const BT = window.BLOBTOPIA;
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -415,6 +415,7 @@ async function schermBlobtopia(st) {
       <div class="paneel bt-scene">${planeetScene(st)}
         <div class="knoppen" style="margin-top:10px">
           ${t.voorwerpen.includes('huis') ? '<a class="knop klein" href="#/huis">🏠 Huis aanpassen</a>' : ''}
+          ${t.huisdier ? `<a class="knop klein" href="#/huisdier">🐾 ${esc(t.huisdier.naam)} aanpassen</a>` : ''}
           <a class="knop klein" href="#/blob">👕 Blob aankleden</a>
         </div>
       </div>
@@ -497,7 +498,7 @@ async function schermMissie(n) {
             ${Object.entries(BT.AFKORTINGEN).map(([k, v]) => `<div><b>${k}</b> = ${v}</div>`).join('')}
             <small class="zacht">Voorbeeld: Gisteren ___ ik naar huis. (lopen, vt) → <b>liep</b></small></div>
           ${huidig ? `<div class="bt-doel ${doel ? '' : 'leeg'}" style="margin-top:12px">${doel ? `<span class="bt-doel-ico">${doel.emoji}</span><div><small class="zacht">Beloning van deze missie:</small><br><b>${esc(doel.naam)}</b></div>` : `<span class="bt-doel-ico">🎯</span><div><b>Kies eerst waarvoor je spaart!</b></div><a href="#/doel" class="knop klein geel">Kiezen</a>`}</div>` : ''}
-          ${t.huisdier ? `<div class="rij" style="margin-top:12px">${blobSVG(st.leerling.blob, 54)}${alienSVG({ soort: t.huisdier.soort, kleur: t.huisdier.kleur, open: true }, 50)}<span>Jij en <b>${esc(t.huisdier.naam)}</b> vliegen samen naar ${esc(m.naam)}!</span></div>` : ''}
+          ${t.huisdier ? `<div class="rij" style="margin-top:12px">${blobSVG(st.leerling.blob, 54)}${petSVG(t.huisdier, 50)}<span>Jij en <b>${esc(t.huisdier.naam)}</b> vliegen samen naar ${esc(m.naam)}!</span></div>` : ''}
         </div>
       </div>
       <div class="knoppen">
@@ -514,39 +515,41 @@ async function schermHuisdier() {
   const st = await api('GET', '/api/status');
   const t = st.blobtopia?.thuis;
   if (!t || !t.voorwerpen.includes('huisdier')) return ga('/');
-  if (t.huisdier) {
-    app.innerHTML = kopLeerling(st) + `<div class="wrap"><div class="paneel resultaat">
-      <div class="zweef">${alienSVG({ soort: t.huisdier.soort, kleur: t.huisdier.kleur, open: true }, 160)}</div>
-      <h1>${esc(t.huisdier.naam)}</h1><p>Je huisdier woont op ${BT.NAAM} en vliegt mee op al je missies!</p>
-      <div class="knoppen" style="justify-content:center"><a class="knop geel" href="#/">🏝️ Naar ${BT.NAAM}</a></div></div></div>`;
-    return koppelKop();
-  }
-  const keuze = { soort: BT.HUISDIEREN[0].soort, kleur: BT.DIERKLEUREN[0], naam: '' };
+  const al = !!t.huisdier; // al gekozen: dan kun je alleen nog de kleuren en het patroon aanpassen
+  const keuze = { soort: BT.HUISDIEREN[0].soort, kleur: BT.DIERKLEUREN[0], kleur2: BT.DIERKLEUREN[11], patroon: 'stippen', naam: '', ...(t.huisdier || {}) };
+  const kleurRij = (sleutel, titel) => `<p class="zacht" style="font-weight:600;margin:14px 0 8px">${titel}</p>
+    <div class="kleurtjes">${BT.DIERKLEUREN.map(k => `<button style="background:${k}" class="${keuze[sleutel] === k ? 'aan' : ''}" data-${sleutel}="${k}" aria-label="${titel}"></button>`).join('')}</div>`;
   const teken = () => {
-    app.innerHTML = kopLeerling(st) + `<div class="wrap"><div class="paneel" style="margin-top:16px">
-      <h1>🐾 Kies je huisdier</h1>
-      <p class="zacht">Je huisdier woont op ${BT.NAAM} en vliegt met je mee op alle Sterrenmissies. Je kiest maar één keer, dus kies goed!</p>
+    app.innerHTML = kopLeerling(st) + `<div class="wrap">
+      ${al ? `<a href="#/" class="knop klein grijs">← Terug naar ${BT.NAAM}</a>` : ''}
+      <div class="paneel" style="margin-top:16px">
+      <h1>${al ? `🐾 ${esc(keuze.naam)} aanpassen` : '🐾 Kies je huisdier'}</h1>
+      <p class="zacht">${al ? 'Geef je huisdier nieuwe kleuren of een ander patroon.' : `Je huisdier woont op ${BT.NAAM} en vliegt met je mee op alle Sterrenmissies. Het soort dier en de naam kies je één keer. De kleuren kun je later nog aanpassen.`}</p>
       <div class="blob-maker">
-        <div style="text-align:center"><div class="zweef">${alienSVG({ soort: keuze.soort, kleur: keuze.kleur, open: true }, 200)}</div><h2>${esc(keuze.naam || '???')}</h2></div>
+        <div style="text-align:center"><div class="zweef huisdier-groot">${petSVG(keuze, 220)}</div><h2>${esc(keuze.naam || '???')}</h2></div>
         <div>
-          <p class="zacht" style="font-weight:600;margin:0 0 8px">Welk dier?</p>
-          <div class="dier-keuzes">${BT.HUISDIEREN.map(h => `<button class="${keuze.soort === h.soort ? 'aan' : ''}" data-s="${h.soort}">${alienSVG({ soort: h.soort, kleur: keuze.kleur, open: true }, 56)}<small>${h.naam}</small></button>`).join('')}</div>
-          <p class="zacht" style="font-weight:600;margin:14px 0 8px">Kleur</p>
-          <div class="kleurtjes">${BT.DIERKLEUREN.map(k => `<button style="background:${k}" class="${keuze.kleur === k ? 'aan' : ''}" data-k="${k}" aria-label="Kleur"></button>`).join('')}</div>
-          <label class="veld"><span>Naam van je huisdier</span><input id="naam" maxlength="16" value="${esc(keuze.naam)}" placeholder="Bijvoorbeeld: Pluis"></label>
-          <div class="knoppen"><button class="knop groen groot" id="kies">🐾 Dit is mijn huisdier!</button></div>
+          ${al ? '' : `<p class="zacht" style="font-weight:600;margin:0 0 8px">Welk dier?</p>
+          <div class="dier-keuzes">${BT.HUISDIEREN.map(h => `<button class="${keuze.soort === h.soort ? 'aan' : ''}" data-s="${h.soort}">${petSVG({ ...keuze, soort: h.soort }, 60)}<small>${h.naam}</small></button>`).join('')}</div>`}
+          ${kleurRij('kleur', 'Hoofdkleur')}
+          ${kleurRij('kleur2', 'Tweede kleur')}
+          <p class="zacht" style="font-weight:600;margin:14px 0 8px">Patroon</p>
+          <div class="keuzes">${BT.DIERPATRONEN.map(p => `<button class="${keuze.patroon === p.id ? 'aan' : ''}" data-patroon="${p.id}">${p.naam}</button>`).join('')}</div>
+          ${al ? '' : `<label class="veld"><span>Naam van je huisdier</span><input id="naam" maxlength="16" value="${esc(keuze.naam)}" placeholder="Bijvoorbeeld: Pluis"></label>`}
+          <div class="knoppen"><button class="knop groen groot" id="kies">${al ? '✓ Opslaan' : '🐾 Dit is mijn huisdier!'}</button></div>
         </div>
       </div></div></div>`;
     koppelKop();
     app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { keuze.soort = b.dataset.s; teken(); });
-    app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { keuze.kleur = b.dataset.k; teken(); });
+    for (const k of ['kleur', 'kleur2', 'patroon']) app.querySelectorAll(`[data-${k}]`).forEach(b => b.onclick = () => { keuze[k] = b.dataset[k]; teken(); });
     const naam = app.querySelector('#naam');
-    naam.oninput = () => { keuze.naam = naam.value; app.querySelector('.blob-maker h2').textContent = naam.value || '???'; };
+    if (naam) naam.oninput = () => { keuze.naam = naam.value; app.querySelector('.blob-maker h2').textContent = naam.value || '???'; };
     app.querySelector('#kies').onclick = async () => {
-      if (!keuze.naam.trim()) { naam.focus(); return modal('<p>Geef je huisdier eerst een naam!</p>'); }
-      if (!await vraagModal(`<h2>${esc(keuze.naam)} kiezen?</h2><p>Je kunt je huisdier daarna niet meer veranderen.</p>`, 'Ja!', 'Nog even kijken')) return;
+      if (!al) {
+        if (!keuze.naam.trim()) { naam.focus(); return modal('<p>Geef je huisdier eerst een naam!</p>'); }
+        if (!await vraagModal(`<h2>${esc(keuze.naam)} kiezen?</h2><p>Het soort dier en de naam kun je daarna niet meer veranderen. De kleuren wel.</p>`, 'Ja!', 'Nog even kijken')) return;
+      }
       try { await api('POST', '/api/thuis/huisdier', keuze); } catch (e) { return modal(`<p>${esc(e.message)}</p>`); }
-      confetti();
+      if (!al) confetti();
       ga('/');
     };
   };

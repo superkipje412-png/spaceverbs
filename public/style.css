@@ -451,6 +451,21 @@ th .sorteer:hover, th .sorteer.aan { color: #4338ca; }
   .dier-keuzes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+/* Blobtopia: beweging */
+.blobtopia .bt-twinkel { animation: twinkel 3s ease-in-out infinite; }
+.blobtopia .bt-planeet { animation: bt-zweven 7s ease-in-out infinite; }
+@keyframes bt-zweven { 50% { transform: translateY(-8px); } }
+.blobtopia .bt-baan { animation: bt-draai 60s linear infinite; transform-box: view-box; }
+@keyframes bt-draai { to { transform: rotate(360deg); } }
+.blobtopia .bt-zweef { animation: bt-ufo 4s ease-in-out infinite; transform-box: fill-box; }
+@keyframes bt-ufo { 50% { translate: 0 -10px; } }
+.rook { animation: rook 3s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.rook.r2 { animation-delay: 1.2s; }
+@keyframes rook { 0% { opacity: 0; translate: 0 6px; } 40% { opacity: .7; } 100% { opacity: 0; translate: 4px -10px; } }
+.bt-scene svg.blobtopia { max-width: 640px; margin: 0 auto; }
+.huisdier-groot svg { max-width: 100%; height: auto; }
+@media (prefers-reduced-motion: reduce) { .blobtopia *, .rook { animation: none !important; } }
+
 /* ---------- mobiel ---------- */
 @media (max-width: 700px) {
   body { font-size: 16px; }

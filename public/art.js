@@ -365,7 +365,7 @@ const BT = { CX: 800, CY: 470, R: 250 };
 // (eerst de plekken waar geen titel of paneel overheen ligt)
 const BT_HEMEL = [[40, 250], [220, 300], [40, 440], [220, 480], [60, 620], [380, 700], [560, 8], [880, 8], [1000, 730], [1210, 700],
   [360, 440], [1390, 640], [700, 760], [40, 60], [220, 90], [1240, 40], [1420, 60], [1240, 230], [1420, 260], [1240, 420], [1420, 450], [1100, 760], [480, 220], [1110, 120]];
-function blobtopiaSVG({ kleur, voorwerpen = [], huis, huisdier, blob, uitgelicht, sterrenbeelden = [], hoek = 0 }) {
+function blobtopiaSVG({ kleur, voorwerpen = [], huis, huisdier, blob, uitgelicht, sterrenbeelden = [], hoek = 0, alleenHemel = false }) {
   const k1 = kleur?.kleur || '#a855f7', k2 = kleur?.kleur2 || '#581c87';
   const g = nid();
   const { CX, CY, R } = BT;
@@ -411,7 +411,7 @@ function blobtopiaSVG({ kleur, voorwerpen = [], huis, huisdier, blob, uitgelicht
     <rect x="-1400" y="-400" width="4400" height="1700" fill="url(#${g}r)"/><rect x="-1400" y="-400" width="4400" height="1700" fill="url(#${g}n)"/><rect x="-1400" y="-400" width="4400" height="1700" fill="url(#${g}n2)"/>${sterren}
     ${hemel}
     <circle cx="1460" cy="800" r="34" fill="#f472b6" opacity=".45"/><circle cx="1450" cy="790" r="9" fill="#fff" opacity=".22"/><circle cx="1500" cy="90" r="14" fill="#38bdf8" opacity=".4"/>
-    ${regenboog}
+    ${alleenHemel ? '</svg>' : ''}${regenboog}
     <g class="bt-planeet">
       <circle cx="${CX}" cy="${CY}" r="${R + 50}" fill="url(#${g}g)"/>
       <circle class="bt-bol" cx="${CX}" cy="${CY}" r="${R}" fill="url(#${g}p)"/>
@@ -425,7 +425,7 @@ function blobtopiaSVG({ kleur, voorwerpen = [], huis, huisdier, blob, uitgelicht
       ${oppervlak}${dier}${blobje}
     </g>
     ${maan}${ufo}
-  </svg>`;
+  </svg>`.replace(/<\/svg>[\s\S]*$/, alleenHemel ? '</svg>' : '$&');
 }
 
 window.Art = { planeetSVG, blobSVG, alienSVG, sterrenbeeldSVG, herhalingsSterSVG, munt, raketSVG, huisSVG, petSVG, blobtopiaSVG, voorwerpSVG, raketBlobSVG, BT_PLANEET: BT };

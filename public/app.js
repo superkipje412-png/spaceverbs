@@ -410,7 +410,33 @@ async function vliegNaarHuis(st) {
 }
 
 // De planeet over de hele breedte, met een blob die je laat lopen door op de planeet te tikken
-function blobtopiaWereld(st, { uitgelicht, kleur } = {}) {
+// In 3D: de sterrenhemel (svg) blijft op de achtergrond, de planeet zelf is een 3D-bol (planeet3d.js).
+function blobtopiaWereld(st, { kleur } = {}) {
+  const t = st.blobtopia.thuis;
+  return `<div class="bt-hemel">${blobtopiaSVG({ kleur: kleur || planeetKleur(t), sterrenbeelden: st.blobtopia.sterrenbeelden, alleenHemel: true })}</div><div class="bt-3d"></div>`;
+}
+let stopWereld = () => {};
+async function startWereld(root, st, { kleur, loopbaar = true } = {}) {
+  stopWereld();
+  const t = st.blobtopia.thuis;
+  pasWereldAan(root);
+  try {
+    const m = await import('/planeet3d.js');
+    const w = await m.start(root.querySelector('.bt-3d'), {
+      Art: window.Art, kleur: kleur || planeetKleur(t), voorwerpen: t.voorwerpen, huis: t.huis, huisdier: t.huisdier, blob: st.leerling.blob,
+      plek: t.plek, loopbaar, knoppen: root, opPlek: plek => api('POST', '/api/thuis/plek', { plek }).catch(() => {})
+    });
+    stopWereld = w.stop;
+    root.classList.add('is-3d');
+    return w;
+  } catch (e) { // geen 3D mogelijk (oude computer): dan de platte planeet
+    console.warn('3D lukt niet, platte planeet:', e.message);
+    root.querySelector('.bt-ruimte').innerHTML = blobtopiaPlat(st, { kleur });
+    if (loopbaar) maakBlobLoopbaar(root, t.hoek || 0); else pasWereldAan(root);
+    return { zetKleur: k => { root.querySelector('.bt-ruimte').innerHTML = blobtopiaPlat(st, { kleur: k }); pasWereldAan(root); }, stop() {} };
+  }
+}
+function blobtopiaPlat(st, { uitgelicht, kleur } = {}) {
   const t = st.blobtopia.thuis;
   return blobtopiaSVG({ kleur: kleur || planeetKleur(t), voorwerpen: t.voorwerpen, huis: t.huis, huisdier: t.huisdier, blob: st.leerling.blob,
     uitgelicht, sterrenbeelden: st.blobtopia.sterrenbeelden, hoek: t.hoek || 0 });
@@ -491,7 +517,7 @@ function maakBlobLoopbaar(root, startHoek = 0) {
 
 async function schermAankomst(st) {
   let kleur = BT.PLANEETKLEUREN[0];
-  const teken = () => {
+  {
     app.innerHTML = kopLeerling(st) + `<section class="bt-wereld aankomst-wereld">
       <div class="bt-ruimte">${blobtopiaWereld(st, { kleur })}</div>
       <div class="bt-titel-zweef"><span class="label geel">Alle 9 planeten veroverd!</span><h1>Welkom op ${BT.NAAM}!</h1>
@@ -504,17 +530,21 @@ async function schermAankomst(st) {
       </div>
     </section>`;
     koppelKop();
-    pasWereldAan(app.querySelector('.bt-wereld'));
-    app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { kleur = BT.PLANEETKLEUREN.find(k => k.id === b.dataset.k); teken(); });
+    const wereld = await startWereld(app.querySelector('.bt-wereld'), st, { kleur, loopbaar: false });
+    app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+      kleur = BT.PLANEETKLEUREN.find(k => k.id === b.dataset.k);
+      app.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('aan', x === b));
+      app.querySelector('#landen').textContent = `Hier ga ik wonen! (${kleur.naam})`;
+      wereld.zetKleur(kleur);
+    });
     app.querySelector('#landen').onclick = async () => {
       await api('POST', '/api/thuis/aankomst', { kleur: kleur.id });
       confetti();
       await modal(`<h2>Welkom thuis!</h2><p>${BT.NAAM} is nu van jou. Kies voor welk voorwerp je als eerste gaat sparen!</p>`, { sluitKnop: '✨ Kiezen' });
       ga('/doel');
     };
-  };
+  }
   confetti();
-  teken();
 }
 
 // Het doel-icoontje: een zelfgetekend voorwerp in een gloeiende bel
@@ -526,7 +556,7 @@ async function schermBlobtopia(st) {
   const m = bt.missies[bt.missie];
   const doel = t.doel && voorwerp(t.doel);
   const hebHuisdierNodig = t.voorwerpen.includes('huisdier') && !t.huisdier;
-  app.innerHTML = kopLeerling(st) + `<section class="bt-wereld" tabindex="0" aria-label="Je planeet. Tik op de planeet of gebruik de pijltjestoetsen om je blob te laten lopen.">
+  app.innerHTML = kopLeerling(st) + `<section class="bt-wereld" tabindex="0" aria-label="Je planeet. Sleep om de planeet te draaien. Klik op de planeet of gebruik de pijltjestoetsen om je blob te laten lopen.">
     <div class="bt-ruimte">${blobtopiaWereld(st)}</div>
     <div class="bt-titel-zweef"><h1>${BT.NAAM}</h1><p>Welkom thuis, ${esc(st.leerling.naam.split(' ')[0])}! ${t.voorwerpen.length} van de ${BT.VOORWERPEN.length} dingen staan al op je planeet.</p></div>
     <div class="bt-paneel">
@@ -542,7 +572,7 @@ async function schermBlobtopia(st) {
         ${doel ? `<button class="knop geel groot" id="vlieg" style="width:100%">🚀 Vlieg naar ${esc(m.naam)}</button>` : '<a class="knop geel groot" href="#/doel" style="width:100%">✨ Kies je doel</a>'}`}
     </div>
     <div class="bt-onder">
-      <div class="bt-loop"><button class="film-knop" data-loop="-25" aria-label="Loop naar links">◀</button><span>Klik op de planeet of sleep je blob</span><button class="film-knop" data-loop="25" aria-label="Loop naar rechts">▶</button></div>
+      <div class="bt-loop"><button class="film-knop" data-loop="-25" aria-label="Loop naar links">◀</button><span>Sleep de planeet om te draaien · klik om te lopen</span><button class="film-knop" data-loop="25" aria-label="Loop naar rechts">▶</button></div>
       <div class="bt-knoppen">
         ${hebHuisdierNodig ? '<a class="knop klein geel" href="#/huisdier">🐾 Kies je huisdier!</a>' : ''}
         ${t.voorwerpen.includes('huis') ? '<a class="knop klein" href="#/huis">🏠 Huis aanpassen</a>' : ''}
@@ -562,7 +592,7 @@ async function schermBlobtopia(st) {
     </div>
   </div>`;
   koppelKop();
-  maakBlobLoopbaar(app.querySelector('.bt-wereld'), t.hoek || 0);
+  startWereld(app.querySelector('.bt-wereld'), st);
   app.querySelector('#naarKaart').onclick = () => vliegNaarKaart(st);
   const vlieg = app.querySelector('#vlieg');
   if (vlieg) vlieg.onclick = () => vliegNaarMissie(st, bt.missie);

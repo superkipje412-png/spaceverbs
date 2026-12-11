@@ -580,3 +580,9 @@ th .sorteer:hover, th .sorteer.aan { color: #4338ca; }
 /* blob verslepen met de muis */
 .bt-wereld .bt-blob { cursor: grab; }
 .bt-wereld.sleept, .bt-wereld.sleept svg.blobtopia, .bt-wereld.sleept .bt-blob { cursor: grabbing; user-select: none; }
+
+/* Blobtopia in 3D: de hemel als achtergrond, de planeet als 3D-bol erover */
+.bt-hemel, .bt-3d { position: absolute; inset: 0; }
+.bt-hemel svg.blobtopia { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: default; }
+.bt-3d canvas.bt-canvas { width: 100%; height: 100%; display: block; cursor: pointer; touch-action: none; }
+.bt-wereld.sleept canvas.bt-canvas { cursor: grabbing !important; }

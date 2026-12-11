@@ -467,9 +467,15 @@ route('POST', '/api/thuis/huisdier', 'leerling', async ({ l, body }) => {
 // Waar de blob op de planeet staat (hoek in graden, 0 = bovenop)
 route('POST', '/api/thuis/plek', 'leerling', async ({ l, body }) => {
   const t = thuisVan(l);
-  const hoek = Math.round(Number(body.hoek));
-  if (!Number.isFinite(hoek)) throw new Fout(400, 'Ongeldige plek');
-  t.hoek = ((hoek % 360) + 360) % 360;
+  if (Array.isArray(body.plek)) { // 3D: een richting op de bol [x, y, z]
+    const v = body.plek.slice(0, 3).map(Number), lengte = Math.hypot(...v);
+    if (v.length !== 3 || !v.every(Number.isFinite) || lengte < 0.1) throw new Fout(400, 'Ongeldige plek');
+    t.plek = v.map(x => Math.round(x / lengte * 1000) / 1000);
+  } else {
+    const hoek = Math.round(Number(body.hoek));
+    if (!Number.isFinite(hoek)) throw new Fout(400, 'Ongeldige plek');
+    t.hoek = ((hoek % 360) + 360) % 360;
+  }
   await bewaarThuis(l, t);
   return { ok: true };
 });

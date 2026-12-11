@@ -260,13 +260,15 @@ async function schermKaart(alsKaart = false) {
       </a>
     </div>
     ${eersteStapBanner(st)}
-    ${st.blobtopia ? `<a class="paneel stap-banner" href="#/"><span class="stap-ico"></span><span><b>Terug naar ${BT.NAAM}</b><br><small class="zacht">Je eigen planeet wacht op je!</small></span><span class="knop geel">Vlieg →</span></a>` : ''}
+    ${st.blobtopia ? `<a class="paneel stap-banner" href="#/" id="naarHuis"><span class="stap-ico"></span><span><b>Terug naar ${BT.NAAM}</b><br><small class="zacht">Je eigen planeet wacht op je!</small></span><span class="knop geel">Vlieg →</span></a>` : ''}
     <div class="reis">
       <svg class="pad" aria-hidden="true"><path stroke="#6366f1" stroke-width="3" stroke-dasharray="8 10" fill="none" opacity=".7"/></svg>
       ${st.planeten.map((p, i) => planeetStop(p, i) + (st.sterren[i] ? sterStop(st.sterren[i]) : '')).join('')}
     </div>
   </div>`;
   koppelKop();
+  const naarHuis = app.querySelector('#naarHuis');
+  if (naarHuis) naarHuis.onclick = e => { e.preventDefault(); vliegNaarHuis(st); };
   app.querySelectorAll('.bol[data-p]').forEach(b => b.onclick = () => ga('/planeet/' + b.dataset.p));
   app.querySelectorAll('.bol[data-ster]').forEach(b => b.onclick = () => ga('/ster/' + b.dataset.ster));
   tekenPad();
@@ -395,6 +397,18 @@ async function vliegNaarMissie(st, n) {
   ga('/missie/' + n);
 }
 
+// Tussen Blobtopia en de oude sterrenkaart vlieg je ook met de raket
+async function vliegNaarKaart(st) {
+  await raketVlucht({ van: kleineBlobtopia(st.blobtopia.thuis), naar: planeetSVG(st.planeten[st.planeten.length - 1], 260), blob: st.leerling.blob,
+    huisdier: st.blobtopia.thuis.huisdier, tekst: 'Op weg naar de <b>oude sterrenkaart</b>…' });
+  ga('/kaart');
+}
+async function vliegNaarHuis(st) {
+  await raketVlucht({ van: planeetSVG(st.planeten[st.planeten.length - 1], 260), naar: kleineBlobtopia(st.blobtopia.thuis), blob: st.leerling.blob,
+    huisdier: st.blobtopia.thuis.huisdier, tekst: `Terug naar huis: <b>${BT.NAAM}</b>…` });
+  ga('/');
+}
+
 // De planeet over de hele breedte, met een blob die je laat lopen door op de planeet te tikken
 function blobtopiaWereld(st, { uitgelicht, kleur } = {}) {
   const t = st.blobtopia.thuis;
@@ -405,11 +419,18 @@ function blobtopiaWereld(st, { uitgelicht, kleur } = {}) {
 function pasWereldAan(root) {
   const svg = root?.querySelector('svg.blobtopia');
   if (!svg) return;
+  // Op een breed scherm laten we de hele hoogte zien (planeet + blob erbovenop) en vullen we de zijkanten met ruimte
   const pas = () => {
     const r = svg.getBoundingClientRect();
-    const smal = r.width / Math.max(1, r.height) < 1.25;
-    svg.setAttribute('viewBox', smal ? '350 20 900 900' : '0 0 1600 900');
-    svg.setAttribute('preserveAspectRatio', smal ? 'xMidYMid meet' : 'xMidYMid slice');
+    const verhouding = r.width / Math.max(1, r.height);
+    if (verhouding < 1.25) {
+      svg.setAttribute('viewBox', '330 0 940 940');
+      svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      return;
+    }
+    const H = 1010, W = Math.max(1600 * H / 900, H * verhouding); // iets uitgezoomd
+    svg.setAttribute('viewBox', `${800 - W / 2} ${-60} ${W} ${H}`);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
   };
   pas();
   window.addEventListener('resize', pas);
@@ -420,11 +441,11 @@ function maakBlobLoopbaar(root, startHoek = 0) {
   const blob = svg?.querySelector('.bt-blob'), dier = svg?.querySelector('.bt-dier');
   if (!blob) return;
   const { CX, CY, R } = window.Art.BT_PLANEET, schaal = R / 158;
-  let hoek = startHoek, doel = startHoek, dierHoek = startHoek + 22, bezig = false, opslaan;
+  let hoek = startHoek, doel = startHoek, dierHoek = startHoek + 22, bezig = false, opslaan, slepen = false;
   const zet = (el, h) => el.setAttribute('transform', `translate(${CX} ${CY}) rotate(${h}) translate(0 ${-R + 4}) scale(${schaal})`);
   const stap = () => {
     let verschil = ((doel - hoek + 540) % 360) - 180; // kortste weg om de planeet
-    const snel = 2.4;
+    const snel = slepen ? 9 : 2.4; // tijdens het slepen volgt de blob de muis vlot
     if (Math.abs(verschil) <= snel) { hoek = doel; } else hoek += Math.sign(verschil) * snel;
     // het huisdier loopt erachteraan, aan de kant waar de blob vandaan komt
     const kant = Math.sign(verschil) || 1, dierDoel = hoek - kant * 22;
@@ -446,10 +467,21 @@ function maakBlobLoopbaar(root, startHoek = 0) {
     const q = p.matrixTransform(svg.getScreenCTM().inverse());
     return { h: Math.atan2(q.x - CX, -(q.y - CY)) * 180 / Math.PI, afstand: Math.hypot(q.x - CX, q.y - CY) };
   };
+  // klikken = erheen lopen; ingedrukt houden en slepen = de blob in één beweging meeslepen
   svg.addEventListener('pointerdown', e => {
     const { h, afstand } = hoekVan(e);
-    if (afstand < R + 140) loopNaar(h); // tik op of vlak boven de planeet
+    if (afstand > R + 140) return; // alleen op of vlak boven de planeet
+    slepen = true; root.classList.add('sleept');
+    try { svg.setPointerCapture(e.pointerId); } catch { /* oude browser */ }
+    loopNaar(h);
   });
+  svg.addEventListener('pointermove', e => {
+    if (!slepen) return;
+    loopNaar(hoekVan(e).h);
+  });
+  const los = () => { slepen = false; root.classList.remove('sleept'); };
+  svg.addEventListener('pointerup', los);
+  svg.addEventListener('pointercancel', los);
   root.querySelectorAll('[data-loop]').forEach(k => k.onclick = () => loopNaar(doel + Number(k.dataset.loop)));
   root.addEventListener('keydown', e => {
     if (e.key === 'ArrowLeft') { loopNaar(doel - 20); e.preventDefault(); }
@@ -510,13 +542,13 @@ async function schermBlobtopia(st) {
         ${doel ? `<button class="knop geel groot" id="vlieg" style="width:100%">🚀 Vlieg naar ${esc(m.naam)}</button>` : '<a class="knop geel groot" href="#/doel" style="width:100%">✨ Kies je doel</a>'}`}
     </div>
     <div class="bt-onder">
-      <div class="bt-loop"><button class="film-knop" data-loop="-25" aria-label="Loop naar links">◀</button><span>Tik op de planeet om te lopen</span><button class="film-knop" data-loop="25" aria-label="Loop naar rechts">▶</button></div>
+      <div class="bt-loop"><button class="film-knop" data-loop="-25" aria-label="Loop naar links">◀</button><span>Klik op de planeet of sleep je blob</span><button class="film-knop" data-loop="25" aria-label="Loop naar rechts">▶</button></div>
       <div class="bt-knoppen">
         ${hebHuisdierNodig ? '<a class="knop klein geel" href="#/huisdier">🐾 Kies je huisdier!</a>' : ''}
         ${t.voorwerpen.includes('huis') ? '<a class="knop klein" href="#/huis">🏠 Huis aanpassen</a>' : ''}
         ${t.huisdier ? `<a class="knop klein" href="#/huisdier">🐾 ${esc(t.huisdier.naam)} aanpassen</a>` : ''}
         <a class="knop klein" href="#/blob">👕 Blob aankleden</a>
-        <a class="knop klein grijs" href="#/kaart">🗺️ Oude sterrenkaart</a>
+        <button class="knop klein grijs" id="naarKaart">🗺️ Oude sterrenkaart</button>
       </div>
     </div>
   </section>
@@ -531,6 +563,7 @@ async function schermBlobtopia(st) {
   </div>`;
   koppelKop();
   maakBlobLoopbaar(app.querySelector('.bt-wereld'), t.hoek || 0);
+  app.querySelector('#naarKaart').onclick = () => vliegNaarKaart(st);
   const vlieg = app.querySelector('#vlieg');
   if (vlieg) vlieg.onclick = () => vliegNaarMissie(st, bt.missie);
 }

@@ -373,8 +373,8 @@ function blobtopiaSVG({ kleur, voorwerpen = [], huis, huisdier, blob, uitgelicht
   const heb = new Set(voorwerpen);
   const opPlaneet = (h, inhoud, id, extraKlasse = '') => `<g class="bt-plek ${extraKlasse}" data-id="${id}" transform="translate(${CX} ${CY}) rotate(${h}) translate(0 ${-R + 4}) scale(${s})">
     <g class="bt-ding ${uitgelicht === id ? 'nieuw' : ''}"><ellipse cx="0" cy="1" rx="26" ry="5" fill="#000" opacity=".22"/>${inhoud}</g></g>`;
-  const sterren = Array.from({ length: 160 }, (_, i) => {
-    const x = (i * 197 + 31) % 1600, y = (i * 83 + 17) % 900;
+  const sterren = Array.from({ length: 320 }, (_, i) => {
+    const x = (i * 197 + 31) % 3200 - 800, y = (i * 83 + 17) % 1100 - 100;
     return `<circle class="${i % 4 === 0 ? 'bt-twinkel' : ''}" style="animation-delay:${(i % 7) * .6}s" cx="${x}" cy="${y}" r="${i % 6 === 0 ? 2 : 1.1}" fill="#fff" opacity="${0.3 + (i % 5) / 9}"/>`;
   }).join('');
   // gekochte sterrenbeelden aan de hemel (alleen de gekochte sterren; lijnen tussen twee gekochte sterren)
@@ -401,14 +401,14 @@ function blobtopiaSVG({ kleur, voorwerpen = [], huis, huisdier, blob, uitgelicht
   const ufo = heb.has('ufo') ? `<g transform="translate(${CX - 330} ${CY - 260}) scale(1.3)"><g class="bt-zweef ${uitgelicht === 'ufo' ? 'bt-ding nieuw' : ''}">${voorwerpTekening('ufo')}</g></g>` : '';
   return `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" class="blobtopia" role="img" aria-label="Jouw planeet Blobtopia">
     <defs>
-      <radialGradient id="${g}r" cx="50%" cy="52%" r="70%"><stop offset="0" stop-color="#1e1b4b"/><stop offset="1" stop-color="#03040f"/></radialGradient>
+      <radialGradient id="${g}r" gradientUnits="userSpaceOnUse" cx="${CX}" cy="${CY}" r="1150"><stop offset="0" stop-color="#1e1b4b"/><stop offset="1" stop-color="#03040f"/></radialGradient>
       <radialGradient id="${g}p" cx="36%" cy="30%" r="80%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".18" stop-color="${k1}"/><stop offset=".75" stop-color="${k2}"/><stop offset="1" stop-color="#0b1026"/></radialGradient>
       <radialGradient id="${g}g" cx="50%" cy="50%" r="50%"><stop offset=".8" stop-color="${k1}" stop-opacity=".45"/><stop offset="1" stop-color="${k1}" stop-opacity="0"/></radialGradient>
-      <radialGradient id="${g}n" cx="78%" cy="20%" r="55%"><stop offset="0" stop-color="${k1}" stop-opacity=".2"/><stop offset="1" stop-color="${k1}" stop-opacity="0"/></radialGradient>
-      <radialGradient id="${g}n2" cx="15%" cy="85%" r="50%"><stop offset="0" stop-color="#ec4899" stop-opacity=".14"/><stop offset="1" stop-color="#ec4899" stop-opacity="0"/></radialGradient>
+      <radialGradient id="${g}n" gradientUnits="userSpaceOnUse" cx="1248" cy="180" r="880"><stop offset="0" stop-color="${k1}" stop-opacity=".2"/><stop offset="1" stop-color="${k1}" stop-opacity="0"/></radialGradient>
+      <radialGradient id="${g}n2" gradientUnits="userSpaceOnUse" cx="240" cy="765" r="800"><stop offset="0" stop-color="#ec4899" stop-opacity=".14"/><stop offset="1" stop-color="#ec4899" stop-opacity="0"/></radialGradient>
       <clipPath id="${g}c"><circle cx="${CX}" cy="${CY}" r="${R}"/></clipPath>
     </defs>
-    <rect width="1600" height="900" fill="url(#${g}r)"/><rect width="1600" height="900" fill="url(#${g}n)"/><rect width="1600" height="900" fill="url(#${g}n2)"/>${sterren}
+    <rect x="-1400" y="-400" width="4400" height="1700" fill="url(#${g}r)"/><rect x="-1400" y="-400" width="4400" height="1700" fill="url(#${g}n)"/><rect x="-1400" y="-400" width="4400" height="1700" fill="url(#${g}n2)"/>${sterren}
     ${hemel}
     <circle cx="1460" cy="800" r="34" fill="#f472b6" opacity=".45"/><circle cx="1450" cy="790" r="9" fill="#fff" opacity=".22"/><circle cx="1500" cy="90" r="14" fill="#38bdf8" opacity=".4"/>
     ${regenboog}

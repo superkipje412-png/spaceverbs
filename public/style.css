@@ -467,7 +467,7 @@ th .sorteer:hover, th .sorteer.aan { color: #4338ca; }
 @media (prefers-reduced-motion: reduce) { .blobtopia *, .rook { animation: none !important; } }
 
 /* ---------- Blobtopia over de hele breedte ---------- */
-.bt-wereld { position: relative; width: 100%; height: clamp(540px, 80vh, 880px); overflow: hidden; background: #03040f; outline: none; }
+.bt-wereld { position: relative; width: 100%; height: clamp(540px, calc(100vh - 90px), 940px); overflow: hidden; background: #03040f; outline: none; }
 .bt-ruimte, .bt-ruimte svg.blobtopia { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 0; max-width: none; margin: 0; }
 .bt-wereld svg.blobtopia { cursor: pointer; touch-action: manipulation; }
 .bt-titel-zweef { position: absolute; left: clamp(16px, 4vw, 56px); top: 22px; max-width: 420px; text-shadow: 0 2px 12px rgba(0,0,0,.8); pointer-events: none; }
@@ -576,3 +576,7 @@ th .sorteer:hover, th .sorteer.aan { color: #4338ca; }
   .oefen-kop .munten { grid-column: 1 / -1; justify-self: end; }
   .staaf { grid-template-columns: 1fr 70px 30px; }
 }
+
+/* blob verslepen met de muis */
+.bt-wereld .bt-blob { cursor: grab; }
+.bt-wereld.sleept, .bt-wereld.sleept svg.blobtopia, .bt-wereld.sleept .bt-blob { cursor: grabbing; user-select: none; }

@@ -1703,8 +1703,52 @@ async function lkCollegas(melding = '') {
           <button class="knop klein rood" data-weg="${c.id}" data-naam="${esc(c.naam)}" data-groepen="${c.groepen}">Verwijderen</button></div>`}</td></tr>`).join('')}
       </tbody></table></div>
     </div>
+    <form class="kaart" id="samenvoegen">
+      <h2>📦 Gegevens van een collega toevoegen</h2>
+      <p class="zacht" style="margin-top:0">Gebruikte je collega SpaceVerbs op een eigen computer? Dan kun je de groepen en leerlingen daarvan hier toevoegen, met alle voortgang, munten, sterren en Blobtopia. <b>Jouw eigen gegevens blijven gewoon staan.</b> Er wordt eerst automatisch een reservekopie gemaakt.</p>
+      <ol class="zacht" style="margin:0 0 12px;padding-left:20px">
+        <li>Je collega sluit SpaceVerbs af en zoekt in de map van SpaceVerbs de map <b>data</b>.</li>
+        <li>Daaruit stuurt je collega je het bestand <b>spaceverbs.db</b> (staat er ook <b>spaceverbs.db-wal</b> naast, stuur die dan ook mee). De hele map <b>data</b> als zip-bestand mag ook.</li>
+        <li>Kies hieronder het bestand of de bestanden.</li>
+      </ol>
+      <label class="veld"><span>Bestand(en) van je collega</span><input type="file" name="bestand" multiple accept=".db,.zip,.db-wal" required></label>
+      <div class="keuze-rij" style="display:grid;gap:8px;margin:6px 0 14px">
+        <label class="rij" style="gap:8px;align-items:flex-start"><input type="radio" name="eigen" value="0" checked style="margin-top:4px"><span><b>Als account van mijn collega</b><br><small class="zacht">Je collega logt in met het eigen e-mailadres en wachtwoord en ziet de eigen groepen.</small></span></label>
+        <label class="rij" style="gap:8px;align-items:flex-start"><input type="radio" name="eigen" value="1" style="margin-top:4px"><span><b>Onder mijn eigen account</b><br><small class="zacht">De groepen komen bij jouw groepen te staan.</small></span></label>
+      </div>
+      <button class="knop" id="samenKnop">Toevoegen</button>
+      <div id="samenUit"></div>
+    </form>
   </div>`;
   koppelLk();
+  app.querySelector('#samenvoegen').onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target, uit = f.querySelector('#samenUit'), knop = f.querySelector('#samenKnop');
+    const bestanden = [...f.bestand.files];
+    const zip = bestanden.find(b => /\.zip$/i.test(b.name)), dbB = bestanden.find(b => /\.db$/i.test(b.name)), wal = bestanden.find(b => /\.db-wal$/i.test(b.name));
+    if (!zip && !dbB) { uit.innerHTML = '<div class="fout-melding">Kies het bestand <b>spaceverbs.db</b> of een zip-bestand.</div>'; return; }
+    const eigen = f.querySelector('[name=eigen]:checked').value;
+    let body, delen = '';
+    if (zip) body = zip;
+    else { body = new Blob(wal ? [dbB, wal] : [dbB]); delen = `db:${dbB.size}` + (wal ? `,wal:${wal.size}` : ''); }
+    knop.disabled = true; uit.innerHTML = '<p class="zacht">⏳ Bezig met toevoegen… Dit kan even duren.</p>';
+    try {
+      const r = await fetch(`/api/lk/samenvoegen?eigen=${eigen}` + (delen ? `&delen=${encodeURIComponent(delen)}` : ''), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/octet-stream' }, body });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.fout || 'Er ging iets mis.');
+      const nieuweLk = d.leerkrachten.filter(k => k.nieuw), bestLk = d.leerkrachten.filter(k => !k.nieuw);
+      lkCollegas(`<div class="melding">✅ <b>Klaar!</b> ${d.leerlingen} leerling${d.leerlingen === 1 ? '' : 'en'} toegevoegd in ${d.groepen.length} groep${d.groepen.length === 1 ? '' : 'en'}: ${d.groepen.map(g => `<b>${esc(g.naam)}</b> (${g.leerlingen})`).join(', ')}.
+        ${d.eigen ? ' De groepen staan bij jouw groepen.' : ''}
+        ${nieuweLk.length ? `<br>Nieuw leerkracht-account: ${nieuweLk.map(k => `<b>${esc(k.naam)}</b> (${esc(k.email)})`).join(', ')}. Je collega logt in met het eigen wachtwoord.` : ''}
+        ${bestLk.length ? `<br>Groepen toegevoegd aan het bestaande account van ${bestLk.map(k => `<b>${esc(k.naam)}</b>`).join(', ')}.` : ''}
+        ${d.reservekopie ? `<br><small>Reservekopie van jouw gegevens van vóór het toevoegen: <b>data/${esc(d.reservekopie)}</b></small>` : ''}
+        ${d.hernoemd.length ? `<br><br>⚠️ Deze leerlingen hebben een <b>nieuwe inlognaam</b> gekregen, omdat hun oude inlognaam al bestond. Print voor hen nieuwe inlogkaartjes:
+          <div class="tabel-wrap"><table><thead><tr><th>Leerling</th><th>Oude inlognaam</th><th>Nieuwe inlognaam</th><th>Wachtwoord</th></tr></thead><tbody>
+          ${d.hernoemd.map(h => `<tr><td>${esc(h.naam)}</td><td>${esc(h.oud)}</td><td><span class="code">${esc(h.nieuw)}</span></td><td><span class="code">${esc(h.wachtwoord)}</span></td></tr>`).join('')}</tbody></table></div>` : ''}</div>`);
+    } catch (err) {
+      knop.disabled = false; uit.innerHTML = `<div class="fout-melding">${esc(err.message)}</div>`;
+    }
+  };
   app.querySelector('#uitnodigen').onsubmit = async e => {
     e.preventDefault();
     const r = await api('POST', '/api/lk/uitnodigingen', Object.fromEntries(new FormData(e.target)));

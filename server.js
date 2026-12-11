@@ -11,6 +11,7 @@ const { PLANETEN } = require('./lib/planeten');
 const { norm, categorie, CATEGORIEEN } = require('./lib/fouten');
 const SPEL = require('./lib/spel');
 const BT = require('./lib/blobtopia');
+const { samenvoegen, SamenvoegFout } = require('./lib/samenvoegen');
 const { ALLE } = require('./scripts/maak-vragen');
 
 const PORT = process.env.PORT || 3000;
@@ -275,6 +276,7 @@ const route = (methode, patroon, rol, fn) => {
   const sleutels = [];
   const re = new RegExp('^' + patroon.replace(/:(\w+)/g, (_, k) => { sleutels.push(k); return '([^/]+)'; }) + '$');
   routes.push({ methode, re, sleutels, rol, fn });
+  return routes[routes.length - 1];
 };
 
 // --- inloggen ---
@@ -907,6 +909,31 @@ route('GET', '/api/lk/leerdoelen', 'leerkracht', async () => ({
   missies: BT.MISSIES.map((m, i) => ({ ...m, vragen: PER_MISSIE[i] }))
 }));
 
+// --- gegevens van een collega toevoegen (alleen beheerder) ---
+// De bytes van het bestand komen pas binnen nadat is gecontroleerd dat je beheerder bent.
+function leesBytes(req, max = 400e6) {
+  return new Promise((resolve, reject) => {
+    const stukken = []; let n = 0;
+    req.on('data', d => { n += d.length; if (n > max) { reject(new Fout(413, 'Dit bestand is te groot.')); req.destroy(); } else stukken.push(d); });
+    req.on('end', () => resolve(Buffer.concat(stukken)));
+    req.on('error', reject);
+  });
+}
+let samenvoegenBezig = false;
+route('POST', '/api/lk/samenvoegen', 'leerkracht', async ({ lk, req, query }) => {
+  alleenBeheerder(lk);
+  if (samenvoegenBezig) throw new Fout(409, 'Er wordt al een bestand toegevoegd. Wacht even.');
+  samenvoegenBezig = true;
+  try {
+    const buf = await leesBytes(req);
+    const dataMap = path.dirname(process.env.DB_PATH || path.join(process.env.DATA_DIR || path.join(__dirname, 'data'), 'spaceverbs.db'));
+    return await samenvoegen(db, buf, { delen: query.delen, lkId: lk.id, eigen: query.eigen === '1', reservekopieMap: dataMap });
+  } catch (e) {
+    if (e instanceof SamenvoegFout) throw new Fout(e.status, e.message);
+    throw e;
+  } finally { samenvoegenBezig = false; }
+}).ruw = true;
+
 // ---------- server ----------
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
 
@@ -943,8 +970,8 @@ const server = http.createServer(async (req, res) => {
       if (m) { gevonden = { r, params: Object.fromEntries(r.sleutels.map((k, i) => [k, decodeURIComponent(m[i + 1])])) }; break; }
     }
     if (!gevonden) throw new Fout(404, 'Niet gevonden');
-    if (req.method !== 'GET' && !String(req.headers['content-type']).startsWith('application/json')) throw new Fout(415, 'Verwacht JSON');
-    const ctx = { req, res, params: gevonden.params, query: Object.fromEntries(url.searchParams), body: req.method === 'GET' ? {} : await leesBody(req) };
+    if (req.method !== 'GET' && !gevonden.r.ruw && !String(req.headers['content-type']).startsWith('application/json')) throw new Fout(415, 'Verwacht JSON');
+    const ctx = { req, res, params: gevonden.params, query: Object.fromEntries(url.searchParams), body: req.method === 'GET' || gevonden.r.ruw ? {} : await leesBody(req) };
     if (gevonden.r.rol) {
       const s = await sessie(req);
       if (!s || s.soort !== gevonden.r.rol) throw new Fout(401, 'Log eerst in.');

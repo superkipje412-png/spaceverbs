@@ -586,3 +586,7 @@ th .sorteer:hover, th .sorteer.aan { color: #4338ca; }
 .bt-hemel svg.blobtopia { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: default; }
 .bt-3d canvas.bt-canvas { width: 100%; height: 100%; display: block; cursor: pointer; touch-action: none; }
 .bt-wereld.sleept canvas.bt-canvas { cursor: grabbing !important; }
+
+/* De sterrenhemel van Blobtopia loopt zacht over in de sterrenhemel van de pagina (geen harde rand) */
+.bt-wereld { background: transparent; }
+.bt-hemel { -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 62%, transparent 100%); mask-image: linear-gradient(to bottom, #000 0, #000 62%, transparent 100%); }
